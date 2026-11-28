@@ -59,7 +59,7 @@ body.menu-open #navmenu{display:block}
 .btn-g,.btn-gold{background:transparent;border:1px solid var(--border-gold);color:var(--gold);}
 .btn-g:hover,.btn-gold:hover{background:var(--gold-dim)}
 .btn-d{background:none;border:1px solid var(--rose);color:var(--rose);}
-.wrap{max-width:980px;margin:0 auto;padding:1.25rem 1rem 4rem;}
+.wrap{max-width:none;width:100%;margin:0 auto;padding:1.5rem clamp(1rem,3vw,3rem) 4rem;box-sizing:border-box;}
 .title{font-family:var(--display);font-size:2rem;letter-spacing:.05em;background:var(--gold-shine);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;line-height:1.1;}
 .sub{font-family:var(--serif);font-style:italic;font-size:15px;color:var(--text3);margin:2px 0 16px;letter-spacing:.01em;}
 .banner{background:var(--gold-dim);border:1px solid var(--border-gold);border-radius:var(--rl);padding:12px 14px;margin-bottom:12px;font-size:13px;line-height:1.5;display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
@@ -227,6 +227,9 @@ input.qbox:focus{border-color:var(--gold)!important;box-shadow:0 0 0 3px var(--g
     <div class="f" style="display:none"><label>Image (upload, or paste a direct .jpg / .png link)</label><input type="text" id="f-img" placeholder="https://…" oninput="imgPrev()"/>
       <div class="tools" style="margin:6px 0 0"><button class="btn btn-g" type="button" id="b-up" onclick="document.getElementById('f-file').click()">Upload image</button><input type="file" id="f-file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="uploadImg(this)"/></div>
       <img id="f-prev" alt="" style="display:none;max-width:140px;max-height:140px;margin-top:8px;border:1px solid var(--border2);border-radius:var(--radius)"/></div>
+    <div class="f" id="f-stock"></div>
+    <div class="f"><label>Approval</label><select id="f-appr"><option value="">Not sent for approval</option><option value="wait">Waiting for approval</option><option value="ok">Approved</option><option value="chg">Changes requested</option></select>
+      <textarea id="f-apprn" style="min-height:50px;margin-top:6px"></textarea><div class="meta" style="margin:2px 0 0">Note for changes requested. Only Approved posts will be sent to Buffer when auto-posting is added.</div></div>
     <div class="f" id="f-win" style="display:none"></div>
     <div class="f"><label>Notes</label><input type="text" id="f-notes"/></div>
     </details>
@@ -562,7 +565,7 @@ function applyTheme(t){
   try{localStorage.setItem('bn_clio_theme',t);}catch(e){}
   const b=document.getElementById('th');if(b)b.textContent=t==='dark'?'☀ Light':'☾ Dark';
 }
-const TABS=[['dashboard','Dashboard'],['calendar','Calendar'],['studio','Studio'],['events','Events'],['echo','Echo'],['templates','Templates'],['listings','Listings']];
+const TABS=[['dashboard','Dashboard'],['calendar','Calendar'],['brainstorm','Brainstorm'],['studio','Studio'],['events','Events'],['echo','Echo'],['templates','Templates'],['listings','Listings']];
 if(['library','bank','cadence','inventory'].includes(tab))tab='templates';
 if(!TABS.some(t=>t[0]===tab)&&tab!=='events')tab='dashboard';
 
@@ -800,7 +803,7 @@ function render(){
   fitNav();
   if(!posts.length)banner(`Clio's calendar is empty. <button class="btn btn-p" data-act="seed">Load my 2026–2027 calendars (${buildSeed().length} rows)</button>`);
   else if($('banner').querySelector('.banner:not(.err)'))banner('');
-  ({dashboard:vDashboard,events:vEventsTab,calendar:vCalendar,studio:vStudio,echo:vEcho,bank:vBank,listings:vListings,cadence:vCadence,library:vLibrary,templates:vTemplates,inventory:vInventory})[tab]();
+  ({dashboard:vDashboard,events:vEventsTab,calendar:vCalendar,studio:vStudio,brainstorm:vBrainstorm,echo:vEcho,bank:vBank,listings:vListings,cadence:vCadence,library:vLibrary,templates:vTemplates,inventory:vInventory})[tab]();
 }
 function head(t,s){return `<div class="title">${t}</div><div class="sub">${s}</div>`;}
 
@@ -814,7 +817,7 @@ function rowHtml(p,sl){
   const T={...(TYPES[p.type]||TYPES.other),l:postLabel(p)},mile=isMile(p),hi=['monthly','big','cover'].includes(p.type)?' hi':'';
   const checks=mile?'<div class="ck" style="visibility:hidden"></div>':
     `<div class="ck"><input type="checkbox" data-k="created" ${p.created?'checked':''}/>Made</div><div class="ck"><input type="checkbox" data-k="scheduled" ${p.scheduled?'checked':''}/>Sched</div><div class="ck"><input type="checkbox" data-k="posted" ${p.posted?'checked':''}/>Posted</div>`;
-  const has=(p.caption?'✎ ':(emFor(p.id)?'E ':''))+(p.imageUrl?'🖼':'');
+  const has=(p.caption?'✎ ':(emFor(p.id)?'E ':''))+((p.imageUrl||p.stk)?'🖼':'');
   return `<div class="row ${mile?'milestone':''} ${p.posted?'done':''} ${p.scheduled&&!p.posted?'sched':''} ${overdue(p,todayStr())?'od':''}" data-id="${esc(p.id)}">${checks}<div class="time">${fmtTime(p.time)||'—'}</div><span class="badge${hi}">${T.l}</span><div class="rt">${p.gen?'<span class="has" style="display:inline" title="Created from your cadence rules">✦ </span>':''}${sl?`<span class="nick" style="margin-right:6px">${sl}</span>`:''}${esc(p.title)}${p.notes?`<small>${esc(p.notes)}</small>`:''}</div><div class="has">${has}</div><button class="btn btn-d" style="padding:3px 9px" data-act="${p.auto?'hiderow':'delrow'}" data-arg="${esc(p.id)}" title="${p.auto?'Remove this one post':'Delete this post'}">✕</button></div>`;
 }
 function grpMembers(p){return posts.filter(x=>x.grp&&x.grp===p.grp&&x.date===p.date).sort((a,b)=>((a.slide||99)-(b.slide||99))||sortFn(a,b));}
@@ -911,10 +914,28 @@ function vEventsTab(){
     `<div class="bar"><button class="chip ${evMode==='one'?'on':''}" data-act="evmode" data-arg="one">One at a time</button><button class="chip ${evMode==='all'?'on':''}" data-act="evmode" data-arg="all">All events</button><div class="sp"></div><button class="btn btn-g" data-act="edtasks">Edit checklists</button></div>`+body;
 }
 /* ── DASHBOARD: what needs you today, this week, and how stock and numbers look ── */
+const APPR={wait:['Waiting','#e8c46a'],ok:['Approved','#6fcf8f'],chg:['Changes','#e07a8a']};
+function apprDot(p){const a=APPR[p.appr];return a?`<i title="${a[0]}" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${a[1]};margin-right:4px;vertical-align:middle"></i>`:'';}
+function hasImg(p){return !!((p.imageUrl||'').trim()||p.stk);}
+function nextUp(){
+  const t=todayStr(),end=addDays(t,10),used={},out=[];
+  vposts.filter(p=>!isMile(p)&&!p.auto&&!isStory(p)&&!p.posted&&!p.scheduled&&p.date>=t&&p.date<=end&&!hasImg(p)).sort(sortFn).forEach(p=>{
+    const m=invMatch(p);if(!m)return;const r=stockOf(m[0]).ready,k=used[m[0]]||0;
+    if(k<r.length){used[m[0]]=k+1;out.push({p,img:r[k],name:m[1].name||'Stock'});}
+  });
+  return out;
+}
+function nextUpHtml(){
+  const L=nextUp();
+  const need=vposts.filter(p=>!isMile(p)&&!p.auto&&!isStory(p)&&!p.posted&&!p.scheduled&&p.date>=todayStr()&&p.date<=addDays(todayStr(),10)&&!hasImg(p)&&!(invMatch(p)&&stockOf(invMatch(p)[0]).ready.length)).length;
+  return `<div class="sec">Next up</div><div class="meta" style="margin:0 0 6px">Posts in the next 10 days that have no image yet, matched to the next ready image from your stock. Press Attach and it moves to Used.</div>`+
+   (L.length?`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px">${L.slice(0,12).map(x=>`<div class="card" style="display:flex;gap:10px;align-items:center;padding:8px"><img src="${esc(x.img.t)}" alt="" style="width:56px;height:70px;object-fit:cover;border-radius:6px;border:1px solid var(--border)"/><div style="flex:1;min-width:0"><div class="nick">${esc(dayName(x.p.date))}</div><b style="font-weight:600;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(postLabel(x.p))}</b><div class="meta" style="margin:2px 0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.img.n)}</div><button class="btn btn-gold" data-act="stkattach" data-arg="${esc(x.p.id)}|${x.img.id}" style="padding:4px 10px">Attach</button></div></div>`).join('')}</div>`:'<div class="card"><div class="empty" style="padding:.5rem 0">Nothing to match right now.</div></div>')+
+   (need?`<div class="meta" style="margin:6px 0 0;color:var(--rose)">${need} post${need>1?'s':''} in the next 10 days ${need>1?'have':'has'} no image and no ready stock to match. Make more for those categories.</div>`:'');
+}
 function dashPost(p){
   const t=todayStr(),st=p.posted?'Posted':p.scheduled?'Sched':p.created?'Made':'To make';
   const cls=p.posted?'done':(overdue(p,t)?'od':(p.scheduled?'sched':''));
-  return `<span class="dp ${cls}" data-act="dashpost" data-arg="${esc(p.id)}" title="${esc(p.title)}">${esc(postLabel(p))} · ${st}</span>`;
+  return `<span class="dp ${cls}" data-act="dashpost" data-arg="${esc(p.id)}" title="${esc(p.title)}">${apprDot(p)}${esc(postLabel(p))} · ${st}</span>`;
 }
 function dashList(L,more){
   const show=L.slice(0,8);
@@ -994,17 +1015,22 @@ function vDashboard(){
   const ev=upcomingEvents()[0];let evBox='<div class="meta">No upcoming big nights.</div>';
   if(ev){const[n,tot]=evProgress(ev),tk=ev.tasks||{},late=setFor(ev).tasks.filter(x=>!tk[x.k]&&addDays(ev.date,-x.d)<t).length;
     evBox=`<div class="nick">${esc(daysAway(ev.date))} · ${esc(dayName(ev.date))}</div><div class="monthh" style="margin:2px 0;border:0;padding:0;font-size:1.2rem">${esc(evTitle(ev))}</div><div class="prog" style="margin:8px 0 4px"><i style="width:${tot?Math.round(n/tot*100):0}%"></i></div><div class="meta" style="margin:0 0 8px">${n} of ${tot} tasks done${''}</div><button class="btn btn-g" data-act="evgo" data-arg="${esc(ev.id)}">Open checklist</button>`;}
-  const inv=Object.values(invItems());
+  const inv=Object.entries(invItems()).map(([id,v])=>({...v,count:invN(id,v)}));
   const invBox=inv.length?inv.map(v=>{const n=+v.count||0,l=(+v.low||0)>0&&n<=(+v.low||0);return `<div style="display:flex;justify-content:space-between;gap:8px;margin:3px 0;font-size:13px"><span>${esc(v.name)}</span><b style="color:${l?'var(--rose)':'var(--gold2)'}">${n}</b></div>`;}).join('')+`<button class="btn btn-g" style="margin-top:6px" data-act="tab" data-arg="inventory">Inventory</button>`:'<div class="meta">Nothing tracked yet.</div><button class="btn btn-g" data-act="tab" data-arg="inventory">Set up inventory</button>';
   const mm=real.filter(p=>!p.auto&&p.date.startsWith(t.slice(0,7))),nm=mm.length;
   const bar=(l,k)=>{const c=mm.filter(p=>p[k]).length;return `<div class="nick">${l} ${c}/${nm}</div><div class="prog ${k==='posted'?'posted':''}"><i style="width:${nm?Math.round(c/nm*100):0}%"></i></div>`;};
   const st=posts.filter(p=>!isMile(p)&&p.stats&&(p.stats.reach||p.stats.likes||p.stats.comments||p.stats.shares)&&p.date>=addDays(t,-60)).sort((a,b)=>engage(b)-engage(a))[0];
+  const pc={};PILLARS.forEach(q=>pc[q[0]]=0);let pn=0;
+  mm.forEach(p=>{const ref=p.bankRef||'',cc=p.bankCat||ref.split('|')[0],q=cc?pillarOf(cc):null;if(q){pc[q[0]]++;pn++;}});
+  const pillarBox=`<div class="meta" style="margin:0 0 6px">${pn?pn+' of '+nm+' posts this month are in a pillar.':'No posts linked to a pillar yet. Pick a Content Bank line in a post.'}</div><div style="display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--surface3);margin-bottom:8px">${PILLARS.map(q=>pc[q[0]]?`<i style="width:${pc[q[0]]/pn*100}%;background:${q[2]}" title="${esc(q[1])}"></i>`:'').join('')}</div>`+PILLARS.map(q=>`<div style="display:flex;justify-content:space-between;font-size:13px;margin:2px 0"><span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${q[2]};margin-right:6px"></i>${esc(q[1])}</span><b>${pc[q[0]]}</b></div>`).join('');
   const nums=`${bar('Made','created')}${bar('Scheduled','scheduled')}${bar('Posted','posted')}${st?`<div class="meta" style="margin:8px 0 0">Best recent post: <b>${esc(st.title)}</b> with ${engage(st).toLocaleString()} likes, comments and shares.</div>`:''}`;
-  $('view').innerHTML=head('Dashboard','What needs you today, what is coming, and how stock and numbers look.')+storyBlock(real,t)+emberDash()+attention+week+
+  $('view').innerHTML=head('Dashboard','What needs you today, what is coming, and how stock and numbers look.')+storyBlock(real,t)+emberDash()+nextUpHtml()+attention+week+
     `<div class="sec">Coming up</div><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">
       <div class="card"><span class="lbl" style="margin-top:0">Next big night</span>${evBox}</div>
       <div class="card"><span class="lbl" style="margin-top:0">Inventory</span>${invBox}</div>
-      <div class="card"><span class="lbl" style="margin-top:0">${esc(monthName(t.slice(0,7)))}</span>${nums}</div></div>`;
+      <div class="card"><span class="lbl" style="margin-top:0">${esc(monthName(t.slice(0,7)))}</span>${nums}</div>
+      <div class="card"><span class="lbl" style="margin-top:0">Approvals</span>${['wait','chg','ok'].map(k=>{const L=mine.filter(p=>!p.posted&&p.appr===k);return `<div style="display:flex;justify-content:space-between;font-size:13px;margin:3px 0"><span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${APPR[k][1]};margin-right:6px"></i>${k==='wait'?'Waiting for approval':k==='chg'?'Changes requested':'Approved, not posted'}</span><b>${L.length}</b></div>`;}).join('')}<button class="chip" data-act="view" data-arg="appr" style="margin-top:6px">Open list</button></div>
+      <div class="card"><span class="lbl" style="margin-top:0">Pillar mix this month</span>${pillarBox}</div></div>`;
 }
 function overviewStats(){
   const t=todayStr(),wk=addDays(t,7),real=vposts.filter(p=>!isMile(p));
@@ -1016,9 +1042,9 @@ function overviewStats(){
 
 function isFeedIG(p){return !isMile(p)&&/IG/.test(p.platform||'')&&!/Story/.test(p.platform||'');}
 function gridTile(p){
-  return `<div class="gt ${p.posted?'live':''}" data-id="${esc(p.id)}" title="${esc(p.title)}">${p.imageUrl?`<img src="${esc(p.imageUrl)}" alt="" loading="lazy" onerror="this.style.display='none'"/>`:''}
+  return `<div class="gt ${p.posted?'live':''}" data-id="${esc(p.id)}" title="${esc(p.title)}">${(p.imageUrl||(p.stk&&p.stk.t))?`<img src="${esc(p.imageUrl||p.stk.t)}" alt="" loading="lazy" onerror="this.style.display='none'"/>`:''}
     <div class="gtl"><span class="badge hi">${esc(postLabel(p))}${p.grp?' ▤'+grpMembers(p).length:''}</span><span>${esc(p.grp||p.title)}</span></div>
-    <div class="gtd">${new Date(p.date+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'})}${p.imageUrl?'':' · no image yet'}</div></div>`;
+    <div class="gtd">${new Date(p.date+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'})}${hasImg(p)?'':' · no image yet'}</div></div>`;
 }
 function vGrid(F){
   const tpls=tplList();
@@ -1043,7 +1069,7 @@ function vMonth(){
   const grid=cells.map(ds=>{
     if(!ds)return '<div class="mc out"></div>';
     const ps=by[ds]||[];
-    const chips=ps.slice(0,3).map(p=>`<span class="mp ${isMile(p)?'big':p.posted?'done':overdue(p,t)?'od':p.scheduled?'sched':''}" title="${esc(p.title)}">${isMile(p)?'★ ':''}${esc(postLabel(p))}</span>`).join('');
+    const chips=ps.slice(0,3).map(p=>`<span class="mp ${isMile(p)?'big':p.posted?'done':overdue(p,t)?'od':p.scheduled?'sched':''}" title="${esc(p.title)}">${isMile(p)?'★ ':''}${apprDot(p)}${p.stk&&p.stk.t?`<img src="${esc(p.stk.t)}" alt="" style="width:14px;height:18px;object-fit:cover;border-radius:2px;vertical-align:middle;margin-right:3px"/>`:''}${esc(postLabel(p))}</span>`).join('');
     return `<div class="mc ${ds===t?'today':''} ${ds===selDay?'sel':''}" data-act="day" data-arg="${ds}"><div class="md">${+ds.slice(8)}</div>${chips}${ps.length>3?`<span class="mp more">+${ps.length-3}</span>`:''}</div>`;
   }).join('');
   const sel=selDay&&selDay.startsWith(calMonth)?(by[selDay]||[]):null;
@@ -1076,12 +1102,12 @@ function studioSets(){
   const up=af(vposts.filter(p=>!isMile(p)&&p.type!=='tonight'&&p.type!=='host'&&!p.posted&&!p.scheduled&&p.date>=t)).sort(sortFn);
   const base=af(vposts.slice()).sort(sortFn);
   return {todo:base.filter(p=>overdue(p,t)||(p.date>=t&&p.date<=end&&!p.posted&&!p.scheduled)),overdue:base.filter(p=>overdue(p,t)),
-    caption:up.filter(p=>!p.caption.trim()),image:up.filter(p=>!p.imageUrl.trim()),ready:up.filter(p=>p.caption.trim()&&p.imageUrl.trim()),
-    all:base,history:base.filter(p=>p.posted).reverse()};
+    caption:up.filter(p=>!p.caption.trim()),image:up.filter(p=>!hasImg(p)),ready:up.filter(p=>p.caption.trim()&&hasImg(p)&&p.appr==='ok'),
+    appr:base.filter(p=>!p.posted&&(p.appr==='wait'||p.appr==='chg')),all:base,history:base.filter(p=>p.posted).reverse()};
 }
 function studioBar(F){
   const months=[...new Set(vposts.map(p=>p.date.slice(0,7)))].sort();
-  const chips=[['todo','To do'],['caption','Needs caption'],['image','Needs image'],['ready','Ready for Buffer'],['all','Everything'],['history','History']];
+  const chips=[['todo','To do'],['caption','Needs caption'],['image','Needs image'],['appr','Needs approval'],['ready','Ready for Buffer'],['all','Everything'],['history','History']];
   return `<div class="bar">${chips.map(([k,l])=>`<button class="chip ${studioF===k?'on':''}" data-act="studio" data-arg="${k}">${l} (${F[k].length})</button>`).join('')}<button class="chip ${studioF==='grid'?'on':''}" data-act="studio" data-arg="grid">Instagram grid</button></div>
     ${kindBar()}<div class="bar"><select class="mini" id="tf"><option value="all">All types of posts</option>${Object.entries(TYPES).map(([k,v])=>`<option value="${k}" ${typeF===k?'selected':''}>${v.l}</option>`).join('')}</select>
       <select class="mini" id="mf"><option value="all">All months</option>${months.map(m=>`<option value="${m}" ${monthF===m?'selected':''}>${monthName(m)}</option>`).join('')}</select><div class="sp"></div>
@@ -1542,6 +1568,9 @@ function act(a,arg){
   else if(a==='tsvenues'){tsAdd([...new Set(gigs.filter(isPublicGig).map(g=>g.venue).filter(Boolean))],'venue');}
   else if(a==='bufsync')syncBuffer(false);
   else if(/^iv(new|del|adj|add|make|fold|track)$/.test(a))ivAct(a,arg);
+  else if(/^stk(del|back|fold|attach)$/.test(a))stkAct(a,arg);
+  else if(/^br(fold|copy|split|del|add)$/.test(a))brAct(a,arg);
+  else if(/^sim(fold|new|del|padd|pdel)$/.test(a))simAct(a,arg);
   else if(a==='tvw'){tplGrp='all';saveLib('settings',{tplViewV2:arg},true).then(render);}
   else if(a==='tgf'){tplGrp=arg;render();}
   else if(a==='tdue'){tplDue=!tplDue;render();}
@@ -1590,7 +1619,7 @@ function fillForm(p){
   fillBank(p.bankRef||'');fillImgList(p);
   $('f-grp').value=p.grp||'';
   $('grp-list').innerHTML=[...new Set(posts.map(x=>x.grp).filter(Boolean))].map(g=>`<option value="${esc(g)}">`).join('');
-  renderTags();renderWin();renderSum();$('f-more').open=true;
+  renderTags();renderWin();renderSum();curStk=p.stk||null;stockForm();$('f-appr').value=p.appr||'';$('f-apprn').value=p.apprNote||'';$('f-more').open=true;
 }
 function openEdit(id,presetDate){
   editingId=id||null;
@@ -1615,7 +1644,8 @@ async function savePost(){
   if(!grp)slide=null;
   else if(!slide||(old&&old.grp!==grp)){slide=posts.filter(x=>x.grp===grp&&x.date===date&&x.id!==id).length+1;}
   await persist({...(old||{}),id,date,time:$('f-time').value,type:$('f-type').value,
-    platform:$('f-plat').value.trim(),title,grp,slide,bankRef:$('f-bank').value||'',bankCat:(old&&old.bankCat)||'',caption:$('f-cap').value,hashtags:$('f-hash').value.trim(),imageUrl:$('f-img').value.trim(),notes:$('f-notes').value.trim(),imageText:$('f-imgtext').value.trim(),created,scheduled,posted});
+    platform:$('f-plat').value.trim(),title,grp,slide,bankRef:$('f-bank').value||'',bankCat:(old&&old.bankCat)||'',caption:$('f-cap').value,hashtags:$('f-hash').value.trim(),imageUrl:$('f-img').value.trim(),stk:curStk?{id:curStk.id,n:curStk.n,t:curStk.t}:null,appr:$('f-appr').value,apprNote:$('f-apprn').value.trim(),notes:$('f-notes').value.trim(),imageText:$('f-imgtext').value.trim(),created,scheduled,posted});
+  {const nu=curStk?curStk.id:'',ou=(old&&old.stk&&old.stk.id)||'';if(ou&&ou!==nu)await stockRelease(ou,id);if(nu&&nu!==ou)await stockMarkUsed(nu,id);}
   const br=$('f-bank').value;if(br)markBank(br);
   return id;
 }
@@ -2221,6 +2251,11 @@ const CONFESS_NOTES=`Put the label "Belladonna Confessions:" at the start of the
 - Multiple choice (a question followed by A) B) C)): the question on its own line under the label, larger than the options. Then each option on its own line, in order, each with a gold letter. Options all the same size. Do not mark an answer and do not add or remove options.
 - Spell every word exactly as written, including apostrophes and capitals (BINGO stays in capitals). Add nothing else: no hashtags, emojis or extra text.
 - If a confession is long, shrink the text to fit with equal margins. Never cut words off.`;
+const PILLARS=[['rook','Rook','#c9a0ff'],['bar','Bar Truths','#e8c46a'],['atmos','Atmosphere','#6ec1c1'],['nights','Our Nights','#e07a8a'],['people','People','#8fc98f'],['proof','Proof','#7aa7e8']];
+const PILLAR_DEF={quotes:'bar',memes:'bar',confess:'bar',rookasks:'rook',rooksays:'rook',debates:'rook',crow:'atmos',crowdv:'atmos',vibe:'atmos',event:'nights',inside:'people',hostspot:'people',bestm:'people',collage:'proof'};
+function pillarOf(c,v){v=v||bankData()[c]||{};const k=v.pillar!==undefined&&v.pillar!==''?v.pillar:(PILLAR_DEF[c]||'');return PILLARS.find(x=>x[0]===k)||null;}
+function pillarTag(c,v){const q=pillarOf(c,v);return q?`<span class="nick" style="color:${q[2]};border-color:${q[2]}">${esc(q[1])}</span>`:'';}
+function pillarSelect(c,v){const q=pillarOf(c,v);return `<div class="f" style="max-width:260px"><label>Pillar</label><select data-bk="${c}" data-f="pillar"><option value="">None</option>${PILLARS.map(x=>`<option value="${x[0]}" ${q&&q[0]===x[0]?'selected':''}>${esc(x[1])}</option>`).join('')}</select></div>`;}
 const BANK_SEED=[
   ['quotes','Quotes & Bar Truths','cv_snark','BAR TRUTH'],['memes',"Memes & Tag Friends",'cv_snark',"TAG 'EM"],['confess','Belladonna Confessions','cv_snark','CONFESSIONS'],['rookasks','Rook Asks (polls & quizzes)','cv_snark','ROOK ASKS'],
   ['rooksays','Rook Posts & Occupations','cv_atmos','ROOK SAYS'],['crow','Crow Imagery','cv_atmos','CROW'],['crowdv','Crowd & Vibe','cv_atmos','CROWD & VIBE'],['vibe','The Vibe (movie-style memes)','cv_atmos','THE VIBE'],['event','Simple Gig / Special Event','cv_atmos','SPECIAL EVENT'],
@@ -2304,7 +2339,7 @@ function vBank(){
     const its=v.items||[],un=its.filter(x=>!x.used).length,simple=catSimple(v);
     const open=!!((libOv.bank||{}).open||{})[c],qn=(v.queue||'').split('\n').filter(x=>x.trim()).length;
     if(bankOrg)return hdr+`<div class="card" data-bcat="${c}" data-bsec="${esc(cvk)}" draggable="true" style="padding:10px 12px;display:flex;gap:10px;align-items:center"><span style="cursor:grab;color:var(--gold2)" title="Drag to move">⠿</span><input type="text" data-bk="${c}" data-f="name" value="${esc(v.name)}" style="flex:1"/><button class="btn btn-d" data-act="bkcatdel" data-arg="${c}">Delete</button></div>`;
-    return hdr+`<div class="card" data-bcat="${c}" data-bsec="${esc(cvk)}"><div data-act="bkfold" data-arg="${c}" style="cursor:pointer;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="color:var(--gold2);width:14px">${open?'▾':'▸'}</span><b style="font-weight:600">${esc(v.name)}</b>${v.badge?`<span class="nick">${esc(v.badge)}</span>`:''}${v.silenced?'<span class="nick" style="color:var(--rose)">Paused / Retired</span>':''}<span class="has" style="display:inline;margin-left:auto">${un} unused ideas${(()=>{const iv=Object.values(invItems()).find(x=>x.cat===c);return iv?' · '+(+iv.count||0)+' in inventory':'';})()}${qn?' · '+qn+' in Make now':''}</span></div>
+    return hdr+`<div class="card" data-bcat="${c}" data-bsec="${esc(cvk)}"><div data-act="bkfold" data-arg="${c}" style="cursor:pointer;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="color:var(--gold2);width:14px">${open?'▾':'▸'}</span><b style="font-weight:600">${esc(v.name)}</b>${pillarTag(c,v)}${v.badge?`<span class="nick">${esc(v.badge)}</span>`:''}${v.silenced?'<span class="nick" style="color:var(--rose)">Paused / Retired</span>':''}<span class="has" style="display:inline;margin-left:auto">${un} unused ideas${(()=>{const iv=Object.values(invItems()).find(x=>x.cat===c);return iv?' · '+(+iv.count||0)+' in inventory':'';})()}${qn?' · '+qn+' in Make now':''}</span></div>
     ${open?`<div style="margin-top:10px">${simple?'':`<div class="f"><label>Badge on the template</label><input type="text" data-bk="${c}" data-f="badge" value="${esc(v.badge||'')}"/></div>
 `}    <div class="f"><label>Prompt notes (added to "Copy prompt + these" for this category)</label><textarea data-bx="${c}|pnotes" style="min-height:70px" placeholder="Extra instructions this category always needs, e.g. Two sentences per post: sentence one goes on the top of the PNG, sentence two goes on the bottom.">${esc(v.pnotes||'')}</textarea>
       <div class="tools" style="margin:6px 0 0"><button class="btn btn-gold" data-md="bkcopypn" data-arg="${c}">Copy prompt notes</button></div>
@@ -2314,6 +2349,7 @@ function vBank(){
       <select class="mini" data-bk="${c}" data-f="detail" style="margin-bottom:6px"><option value="week" ${mode==='week'?'selected':''}>Whole week: nights, themes, big night (Weekly / Monthly graphics)</option><option value="night" ${mode==='night'?'selected':''}>One night: game, venue, time, city (Tonight stories)</option><option value="none" ${mode==='none'?'selected':''}>None</option></select>
       ${mode==='night'&&missingCities().length?`<div class="meta" style="color:var(--rose);margin:0 0 6px">No city set for: ${missingCities().map(esc).join(', ')}. Add them under Venue cities at the bottom of this page.</div>`:''}
       <pre style="white-space:pre-wrap;font-family:var(--font);font-size:12px;line-height:1.5;color:var(--text2);background:var(--surface3);border:1px solid var(--border);border-radius:var(--radius);padding:8px 10px;margin:0">${esc(catLive(c)||'(none)')}</pre></div>`:''}</div>
+    ${pillarSelect(c,v)}
     ${catInvHtml(c)}
     <div class="f"><label>Make now (what you want made this time)</label><textarea id="bkq-${c}" data-bx="${c}|queue" style="min-height:90px" placeholder="Press + next to a saved line below, or type here">${esc(v.queue||'')}</textarea>
       <div class="tools" style="margin:6px 0 0"><button class="btn btn-gold" data-md="bkcopyq" data-arg="${c}">Copy prompt + these</button><button class="btn btn-g" data-md="bkcopyqo" data-arg="${c}">Copy just these</button><button class="btn btn-g" data-md="bkqback" data-arg="${c}">Put back in bank</button><button class="btn btn-g" data-md="bkqclear" data-arg="${c}">Clear</button></div></div>
@@ -2773,7 +2809,7 @@ function bankCatHtml(c,v){
   const simple=catSimple(v),mode=catMode(v);
   const its=v.items||[],un=its.filter(x=>!x.used).length;
   const open=!!((libOv.bank||{}).open||{})[c],qn=(v.queue||'').split('\n').filter(x=>x.trim()).length;
-  return `<div class="card" style="margin:6px 0;background:var(--surface2)"><div data-act="bkfold" data-arg="${c}" style="cursor:pointer;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="color:var(--gold2);width:14px">${open?'▾':'▸'}</span><b style="font-weight:600">${esc(v.name)}</b>${v.badge?`<span class="nick">${esc(v.badge)}</span>`:''}${v.silenced?'<span class="nick" style="color:var(--rose)">Paused / Retired</span>':''}<span class="has" style="display:inline;margin-left:auto">${un} unused ideas${(()=>{const iv=Object.values(invItems()).find(x=>x.cat===c);return iv?' · '+(+iv.count||0)+' in inventory':'';})()}${qn?' · '+qn+' in Make now':''}</span></div>
+  return `<div class="card" style="margin:6px 0;background:var(--surface2)"><div data-act="bkfold" data-arg="${c}" style="cursor:pointer;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="color:var(--gold2);width:14px">${open?'▾':'▸'}</span><b style="font-weight:600">${esc(v.name)}</b>${pillarTag(c,v)}${v.badge?`<span class="nick">${esc(v.badge)}</span>`:''}${v.silenced?'<span class="nick" style="color:var(--rose)">Paused / Retired</span>':''}<span class="has" style="display:inline;margin-left:auto">${un} unused ideas${(()=>{const iv=Object.values(invItems()).find(x=>x.cat===c);return iv?' · '+(+iv.count||0)+' in inventory':'';})()}${qn?' · '+qn+' in Make now':''}</span></div>
     ${open?`<div style="margin-top:10px"><div class="tools" style="margin:0 0 8px"><button class="btn ${v.silenced?'btn-p':'btn-g'}" data-act="bkpause" data-arg="${c}">${v.silenced?'Resume this category':'Pause / Retire this category'}</button></div><div class="f2"><div class="f"><label>Category name</label><input type="text" data-bk="${c}" data-f="name" value="${esc(v.name)}"/></div><div class="f"><label>Template look</label><select data-bk="${c}" data-f="canvas"><option value="">No template</option>${tplList().map(x=>`<option value="${x.id}" ${v.canvas===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
       ${(v.alts||[]).map((a,i)=>`<div style="display:flex;gap:6px;margin-top:6px"><select data-bkalt="${c}|${i}" style="flex:1"><option value="">Pick a template</option>${tplList().map(x=>`<option value="${x.id}" ${a===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select><button class="btn btn-d" data-act="bkaltdel" data-arg="${c}|${i}" style="padding:4px 10px">×</button></div>`).join('')}
       <div class="tools" style="margin:6px 0 0"><button class="btn btn-g" data-act="bkaltadd" data-arg="${c}">+ Add another template look</button></div></div></div>
@@ -2786,6 +2822,7 @@ function bankCatHtml(c,v){
       <select class="mini" data-bk="${c}" data-f="detail" style="margin-bottom:6px"><option value="week" ${mode==='week'?'selected':''}>Whole week: nights, themes, big night (Weekly / Monthly graphics)</option><option value="night" ${mode==='night'?'selected':''}>One night: game, venue, time, city (Tonight stories)</option><option value="none" ${mode==='none'?'selected':''}>None</option></select>
       ${mode==='night'&&missingCities().length?`<div class="meta" style="color:var(--rose);margin:0 0 6px">No city set for: ${missingCities().map(esc).join(', ')}. Add them under Venue cities at the bottom of this page.</div>`:''}
       <pre style="white-space:pre-wrap;font-family:var(--font);font-size:12px;line-height:1.5;color:var(--text2);background:var(--surface3);border:1px solid var(--border);border-radius:var(--radius);padding:8px 10px;margin:0">${esc(catLive(c)||'(none)')}</pre></div>`:''}</div>
+    ${pillarSelect(c,v)}
     ${catInvHtml(c)}
     <div class="f"><label>Make now (what you want made this time)</label><textarea id="bkq-${c}" data-bx="${c}|queue" style="min-height:90px" placeholder="Press + next to a saved line below, or type here">${esc(v.queue||'')}</textarea>
       <div class="tools" style="margin:6px 0 0"><button class="btn btn-gold" data-md="bkcopyq" data-arg="${c}">Copy prompt + these</button><button class="btn btn-g" data-md="bkcopyqo" data-arg="${c}">Copy just these</button><button class="btn btn-g" data-md="bkqback" data-arg="${c}">Put back in bank</button><button class="btn btn-g" data-md="bkqclear" data-arg="${c}">Clear</button></div></div>
@@ -2849,7 +2886,7 @@ function tplUseParts(list){
   const cats=bankData();
   const cards=secs.map(([k,l])=>{const L=rows.filter(x=>x.tier===k).sort((a,b)=>a.wd-b.wd);
     return L.length?`<div class="sec">${esc(l)}</div>`+L.map(x=>{const c=x.e.cat;return `<div class="meta" style="margin:0 0 -2px;color:var(--gold2)">${esc(freqText(x.e))}</div>`+bankCatHtml(c,cats[c]);}).join(''):'';}).join('')
-    +(()=>{const o=Object.entries(invItems()).filter(([,v])=>!v.cat||!cats[v.cat]);return o.length?`<div class="sec">Inventory not linked to a category</div>`+o.map(([id,v])=>`<div class="card" style="padding:8px 12px;margin-bottom:6px;display:flex;gap:8px;align-items:center"><b style="flex:1">${esc(v.name||'Untitled')}</b><b style="color:var(--gold2)">${+v.count||0}</b><button class="btn btn-g" data-act="ivadj" data-arg="${id}|-1">−1</button><button class="btn btn-g" data-act="ivadj" data-arg="${id}|1">+1</button><button class="btn btn-d" data-act="ivdel" data-arg="${id}" style="padding:4px 10px">×</button></div>`).join(''):'';})()
+    +(()=>{const o=Object.entries(invItems()).filter(([,v])=>!v.cat||!cats[v.cat]);return o.length?`<div class="sec">Inventory not linked to a category</div>`+o.map(([id,v])=>`<div class="card" style="padding:8px 12px;margin-bottom:6px;display:flex;gap:8px;align-items:center"><b style="flex:1">${esc(v.name||'Untitled')}</b><b style="color:var(--gold2)">${invN(id,v)}</b><button class="btn btn-g" data-act="ivadj" data-arg="${id}|-1">−1</button><button class="btn btn-g" data-act="ivadj" data-arg="${id}|1">+1</button><button class="btn btn-d" data-act="ivdel" data-arg="${id}" style="padding:4px 10px">×</button></div>`).join(''):'';})()
     +`<div class="tools" style="margin:10px 0 0"><button class="btn btn-g" data-act="bknewt" data-arg="">+ Add a category</button></div>`;
   return ['','',cards];
 }
@@ -2924,25 +2961,210 @@ function invMatch(p){
 }
 function invAdjust(p,delta){
   const m=invMatch(p);if(!m)return;
+  if(hasStock(m[0]))return;
   const items=JSON.parse(JSON.stringify(invItems())),v=items[m[0]];
   v.count=Math.max(0,(+v.count||0)+delta);
   invSave(items);
   const low=+v.low||0;
   toast(v.name+': '+v.count+' left'+((delta<0&&low&&v.count<=low)?'. Running low, time to make more':''));
 }
-function invLow(){return Object.entries(invItems()).filter(([,v])=>(+v.low||0)>0&&(+v.count||0)<=(+v.low||0));}
+/* ── STOCK: finished post images. Nothing goes to Cloudflare. Each image is kept as a tiny thumbnail plus its file name inside Clio (saved to Firebase), so Clio can count them, show them and tell you which file is next. The full-size file stays wherever you keep it. ── */
+function stockOf(id){const d=libOv['stock_'+id]||{};return {ready:d.ready||[],used:d.used||[]};}
+function hasStock(id){const d=stockOf(id);return d.ready.length+d.used.length>0;}
+function invN(id,v){return hasStock(id)?stockOf(id).ready.length:(+v.count||0);}
+function shrinkJpg(file,max,q){return new Promise((ok,no)=>{
+  const im=new Image(),u=URL.createObjectURL(file);
+  im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');
+    c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
+    URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',q));};
+  im.onerror=()=>no(new Error('Could not read '+file.name));im.src=u;});}
+function stockSave(id,ready,used){
+  used=used.map((x,i)=>i<used.length-40?{...x,t:''}:x).slice(-400);
+  if(JSON.stringify({ready,used}).length>900000){toast('This category is full. Remove used images first.');return Promise.resolve(false);}
+  return saveLib('stock_'+id,{ready,used},true).then(()=>true);}
+async function stockPick(inp,id){
+  const files=[...inp.files];inp.value='';if(!files.length)return;
+  const say=t=>{const m=$('stkmsg-'+id);if(m)m.textContent=t;};
+  const used=stockOf(id).used,ready=[...stockOf(id).ready];let ok=0,bad=0;
+  for(let i=0;i<files.length;i++){
+    say('Adding '+(i+1)+' of '+files.length+'…');
+    try{const t=await shrinkJpg(files[i],200,.62);ready.push({id:'s'+Date.now().toString(36)+i,t,n:files[i].name.slice(0,80),at:Date.now()});ok++;}catch(e){bad++;}
+  }
+  if(ok){const sv=await stockSave(id,ready,used);if(!sv)ok=0;}
+  toast(ok+' image'+(ok===1?'':'s')+' added'+(bad?' · '+bad+' could not be read':''));
+  render();
+}
+function stockHtml(id){
+  const s=stockOf(id),open=!!((libOv.tplui||{}).stockOpen||{})[id];
+  const th=(x,u)=>`<div style="position:relative;width:74px"><img src="${esc(x.t)}" alt="" title="${esc(x.n||'')}" style="width:74px;height:92px;object-fit:cover;border-radius:6px;border:1px solid var(--border);display:block;background:var(--surface3)"/><div class="meta" style="margin:2px 0 0;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(x.n||'')}">${esc(x.n||'')}</div><button class="btn btn-d" data-act="${u?'stkback':'stkdel'}" data-arg="${id}|${x.id}" title="${u?'Put back in ready':'Remove from stock'}" style="position:absolute;top:2px;right:2px;padding:0 6px;font-size:12px;line-height:18px">${u?'↺':'×'}</button></div>`;
+  return `<div class="f"><label>Finished images (the count above comes from these)</label>
+    <div class="tools" style="margin:0 0 6px"><button class="btn btn-gold" type="button" onclick="document.getElementById('stk-${id}').click()">Add finished images</button><input type="file" id="stk-${id}" accept="image/*" multiple style="display:none" onchange="stockPick(this,'${id}')"/><span class="meta" id="stkmsg-${id}" style="margin:0"></span></div>
+    ${s.ready.length?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">${s.ready.slice(0,60).map(x=>th(x,false)).join('')}</div>${s.ready.length>60?`<div class="meta" style="margin:0 0 6px">Showing the first 60 of ${s.ready.length} ready.</div>`:''}`:'<div class="meta" style="margin:0 0 6px">No ready images. Pick as many files as you like at once. Only a tiny preview and the file name are kept, nothing is uploaded anywhere else.</div>'}
+    ${s.used.length?`<div data-act="stkfold" data-arg="${id}" style="cursor:pointer;color:var(--gold2);font-size:13px"><span style="display:inline-block;width:14px">${open?'▾':'▸'}</span>Used (${s.used.length})</div>${open?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${s.used.slice(-60).reverse().map(x=>th(x,true)).join('')}</div><div class="meta" style="margin:4px 0 0">↺ puts an image back in ready.</div>`:''}`:''}</div>`;
+}
+function stkAct(a,arg){
+  if(a==='stkattach'){const[pid,sid]=arg.split('|'),p=vposts.find(x=>x.id===pid);if(!p)return;
+    for(const k of Object.keys(libOv).filter(k=>k.startsWith('stock_'))){const x=(libOv[k].ready||[]).find(y=>y.id===sid);if(x){persist({...p,stk:{id:x.id,n:x.n,t:x.t}}).then(()=>stockMarkUsed(sid,pid)).then(()=>{toast('Attached '+x.n);render();});return;}}
+    return;}
+  if(a==='stkfold'){const o={...((libOv.tplui||{}).stockOpen||{})};if(o[arg])delete o[arg];else o[arg]=true;saveLib('tplui',{stockOpen:o},true).then(render);return;}
+  const[id,sid]=arg.split('|'),d=stockOf(id);let ready=[...d.ready],used=[...d.used];
+  if(a==='stkdel'){if(!confirm('Remove this image from stock?'))return;ready=ready.filter(x=>x.id!==sid);}
+  else if(a==='stkback'){const x=used.find(y=>y.id===sid);if(!x)return;used=used.filter(y=>y.id!==sid);ready.unshift({id:x.id,t:x.t,n:x.n,at:x.at});}
+  stockSave(id,ready,used).then(render);
+}
+async function stockMarkUsed(sid,postId){
+  for(const k of Object.keys(libOv).filter(k=>k.startsWith('stock_'))){
+    const d=libOv[k],i=(d.ready||[]).findIndex(x=>x.id===sid);if(i<0)continue;
+    const ready=[...d.ready],x=ready.splice(i,1)[0];await stockSave(k.slice(6),ready,[...(d.used||[]),{...x,usedAt:Date.now(),postId}]);return;
+  }
+}
+async function stockRelease(sid,postId){
+  for(const k of Object.keys(libOv).filter(k=>k.startsWith('stock_'))){
+    const d=libOv[k],i=(d.used||[]).findIndex(x=>x.id===sid&&x.postId===postId);if(i<0)continue;
+    const used=[...d.used],x=used.splice(i,1)[0];await stockSave(k.slice(6),[{id:x.id,t:x.t,n:x.n,at:x.at},...(d.ready||[])],used);return;
+  }
+}
+let curStk=null;
+function stockForm(){
+  const el=$('f-stock');if(!el)return;
+  const m=invMatch({bankRef:($('f-bank')||{}).value||'',type:$('f-type').value}),n=m?stockOf(m[0]).ready.length:0;
+  el.innerHTML=`<label>Finished image</label>`+(curStk?`<div style="display:flex;gap:10px;align-items:center;margin:0 0 6px"><img src="${esc(curStk.t||'')}" alt="" style="width:74px;height:92px;object-fit:cover;border-radius:6px;border:1px solid var(--border2)"/><div><b style="font-weight:600">${esc(curStk.n)}</b><div class="meta" style="margin:2px 0 0">Find this file on your computer. It moves to Used when you save.</div></div></div>`:'<div class="meta" style="margin:0 0 6px">No image picked yet.</div>')+
+    `<div class="tools" style="margin:0"><button class="btn btn-gold" type="button" onclick="stockUseNext()" ${n?'':'disabled'}>Use next ready image</button>${curStk?'<button class="btn btn-g" type="button" onclick="stockClear()">Put it back</button>':''}</div>`+
+    `<div class="meta" style="margin:6px 0 0">${m?esc(m[1].name||'Stock')+': '+n+' ready':'This post does not match an inventory item yet. Pick a Content Bank line above, or link the item to this type in Inventory.'}</div>`;
+}
+function stockUseNext(){
+  const m=invMatch({bankRef:$('f-bank').value||'',type:$('f-type').value});
+  const x=m&&stockOf(m[0]).ready.find(y=>!curStk||y.id!==curStk.id);if(!x){toast('No ready image for this post');return;}
+  curStk={id:x.id,n:x.n,t:x.t};stockForm();
+}
+function stockClear(){curStk=null;stockForm();}
+/* ── BRAINSTORM: idea cards. Ideas come from your own ChatGPT chat: copy the prompt, paste the answer back, and it splits into cards. Saved to Firebase (library doc 'brain'). ── */
+const BR_FMT=['Photo post','Graphic','Carousel','Reel','Story','Quote or meme'];
+let brOpen={},brFocus='',brCount='10',brFmt='',brPaste='',brNotes='';
+/* ── SIMILAR ACCOUNTS: accounts you admire and the patterns you noticed. Patterns only, never their content. Saved to Firebase (library doc 'sim') and added to the Brainstorm prompt. ── */
+let simOpen={};
+function simList(){return (libOv.sim||{}).accts||[];}
+function simSave(L){return saveLib('sim',{accts:L},true);}
+function simSet(id,f,v){simSave(simList().map(a=>a.id===id?{...a,[f]:v}:a));}
+function simPat(id,pid,f,v){simSave(simList().map(a=>a.id===id?{...a,pats:(a.pats||[]).map(q=>q.id===pid?{...q,[f]:v}:q)}:a));}
+function simPatterns(){const o=[];simList().forEach(a=>(a.pats||[]).forEach(q=>{if((q.pattern||'').trim())o.push('- '+(a.handle?a.handle+': ':'')+q.pattern.trim()+(q.twist&&q.twist.trim()?' (our twist: '+q.twist.trim()+')':''));}));return o;}
+function simCard(a){
+  const open=!!simOpen[a.id],pats=a.pats||[];
+  const fld=(f,l)=>`<div class="f"><label>${l}</label><input type="text" value="${esc(a[f]||'')}" onchange="simSet('${a.id}','${f}',this.value)"/></div>`;
+  return `<div class="card" style="padding:10px"><div data-act="simfold" data-arg="${a.id}" style="cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="color:var(--gold2);width:14px">${open?'▾':'▸'}</span><b style="font-weight:600;flex:1;min-width:120px">${esc(a.handle||'(new account)')}</b>${a.followers?`<span class="nick">${esc(a.followers)} followers</span>`:''}<span class="nick">${pats.length} pattern${pats.length===1?'':'s'}</span></div>
+  ${open?`<div style="margin-top:10px"><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px">${fld('handle','Account name or @handle')}${fld('link','Link')}${fld('followers','Followers (type it in)')}</div>
+  <div class="f"><label>What they do well</label><textarea style="min-height:54px" onchange="simSet('${a.id}','good',this.value)">${esc(a.good||'')}</textarea></div>
+  ${a.link?`<div class="meta" style="margin:0 0 8px"><a href="${esc(/^https?:/.test(a.link)?a.link:'https://'+a.link)}" target="_blank" rel="noopener" style="color:var(--gold2)">Open their page</a></div>`:''}
+  <span class="lbl">Patterns to borrow (a pattern only: a format, a hook style, a rhythm. Never their words or images)</span>
+  ${pats.map(q=>`<div class="card" style="padding:8px;margin:4px 0;background:var(--surface3)"><div class="f"><label>Pattern borrowed</label><textarea style="min-height:44px" onchange="simPat('${a.id}','${q.id}','pattern',this.value)">${esc(q.pattern||'')}</textarea></div><div class="f"><label>Our twist</label><textarea style="min-height:44px" onchange="simPat('${a.id}','${q.id}','twist',this.value)">${esc(q.twist||'')}</textarea></div><button class="btn btn-d" data-act="simpdel" data-arg="${a.id}|${q.id}" style="padding:3px 10px">Remove pattern</button></div>`).join('')}
+  <div class="tools" style="margin:6px 0 0"><button class="btn btn-g" data-act="simpadd" data-arg="${a.id}">+ Add pattern</button><button class="btn btn-d" data-act="simdel" data-arg="${a.id}">Delete account</button></div></div>`:''}</div>`;
+}
+function simHtml(){
+  const L=simList(),n=simPatterns().length;
+  return `<div class="sec">Similar accounts (${L.length})</div><div class="meta" style="margin:0 0 6px">Save accounts you admire and the patterns you noticed. Every saved pattern is added to the Brainstorm prompt automatically${n?' ('+n+' right now)':''}, so ChatGPT plans in our brand and never copies.</div>
+  <div class="tools" style="margin:0 0 8px"><button class="btn btn-gold" data-act="simnew">+ Add account</button></div>`+(L.length?`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:8px;align-items:start">${L.map(simCard).join('')}</div>`:'<div class="empty">No accounts saved yet.</div>');
+}
+function simAct(a,arg){
+  const uid=()=>'m'+Date.now().toString(36)+Math.floor(Math.random()*99);
+  if(a==='simfold'){simOpen[arg]=!simOpen[arg];render();return;}
+  if(a==='simnew'){const id=uid();simOpen[id]=true;simSave([{id,handle:'',link:'',followers:'',good:'',pats:[]},...simList()]).then(render);return;}
+  if(a==='simdel'){if(!confirm('Delete this account and its patterns?'))return;simSave(simList().filter(x=>x.id!==arg)).then(render);return;}
+  if(a==='simpadd'){simSave(simList().map(x=>x.id===arg?{...x,pats:[...(x.pats||[]),{id:uid(),pattern:'',twist:''}]}:x)).then(render);return;}
+  if(a==='simpdel'){const[i,q]=arg.split('|');simSave(simList().map(x=>x.id===i?{...x,pats:(x.pats||[]).filter(y=>y.id!==q)}:x)).then(render);}
+}
+function brIdeas(){return (libOv.brain||{}).ideas||[];}
+function brSaveIdeas(L){return saveLib('brain',{ideas:L},true);}
+function brPillarKey(t){t=String(t||'').toLowerCase().trim();const q=PILLARS.find(x=>x[1].toLowerCase()===t||x[0]===t||t.indexOf(x[1].toLowerCase())===0);return q?q[0]:'';}
+function brPrompt(){
+  const t=todayStr(),end=addDays(t,14),fmt=s=>dayName(s);
+  const top=posts.filter(p=>!isMile(p)&&p.stats&&engage(p)>0).sort((a,b)=>engage(b)-engage(a)).slice(0,8).map(p=>'- '+p.title+' ('+postLabel(p)+', '+engage(p)+' likes, comments and shares)');
+  const nights=gigs.filter(g=>isPublicGig(g)&&g.date>=t&&g.date<=end&&g.status!=='cancelled').sort((a,b)=>a.date<b.date?-1:1).slice(0,24).map(g=>'- '+fmt(g.date)+': '+(g.kind||'')+' at '+(g.venue||''));
+  const big=upcomingEvents().slice(0,3).map(e=>'- '+fmt(e.date)+': '+evTitle(e));
+  const sch=vposts.filter(p=>!isMile(p)&&!p.auto&&p.date>=t&&p.date<=end).sort(sortFn).slice(0,30).map(p=>'- '+fmt(p.date)+': '+postLabel(p)+' - '+p.title);
+  const pl=PILLARS.map(q=>q[1]).join(', ');
+  return `You are my social media brainstorming partner for Belladonna Nights, a live entertainment business that hosts Music Bingo, Karaoke, Trivia and Sing-Along nights at bars and venues. The brand voice is dark, witty and glamorous, with a crow mascot named Rook.
+
+Our content pillars: ${pl}. Rook posts (Rook Posts, Rook Asks, Rook Says) are different from Bar Truths (quotes, memes, confessions).
+
+${brFocus?'Focus on this pillar: '+(PILLARS.find(x=>x[0]===brFocus)||[0,brFocus])[1]+'.':'Spread the ideas across the pillars.'}${brFmt?' Make them all this format: '+brFmt+'.':''}
+Give me ${brCount} NEW post ideas.
+
+What has worked for us lately:
+${top.length?top.join('\n'):'(no numbers yet)'}
+
+Our nights in the next 2 weeks:
+${nights.length?nights.join('\n'):'(none listed)'}
+${big.length?'\nBig nights coming up:\n'+big.join('\n'):''}
+
+Already scheduled in the next 2 weeks (do not repeat these, fill the gaps):
+${sch.length?sch.join('\n'):'(nothing scheduled)'}
+${(brNotes.trim()||simPatterns().length)?'\nPatterns I noticed on similar accounts (borrow the PATTERN only, never their words, images or ideas):\n'+[...simPatterns(),...(brNotes.trim()?[brNotes.trim()]:[])].join('\n')+'\n':''}
+RULES:
+- Everything must be original and in our brand. Never copy another account's post. If you borrow a pattern (a format, a hook style, a posting rhythm), say which one and how we make it ours.
+- One idea per line, in exactly this format with the | symbol between parts and no numbering:
+FORMAT | PILLAR | HOOK | WHY IT WORKS | PATTERN BORROWED | OUR TWIST
+- FORMAT is one of: ${BR_FMT.join(', ')}. PILLAR is one of: ${pl}.
+- HOOK is the first line or the main text on the graphic.
+- Leave PATTERN BORROWED and OUR TWIST empty if nothing was borrowed.`;
+}
+function brSplit(){
+  const L=brPaste.split('\n').map(x=>x.trim()).filter(Boolean),out=[];
+  L.forEach(l=>{const a=l.replace(/^[-*\d.)\s]+/,'').split('|').map(x=>x.trim());
+    if(a.length>=3)out.push({fmt:a[0],pillar:brPillarKey(a[1]),hook:a[2],why:a[3]||'',insp:a[4]||'',twist:a[5]||''});
+    else if(l.length>3)out.push({fmt:'',pillar:'',hook:l.replace(/^[-*\d.)\s]+/,''),why:'',insp:'',twist:''});});
+  return out;
+}
+function brV(k,v){if(k==='focus')brFocus=v;else if(k==='fmt')brFmt=v;else if(k==='count')brCount=v;else if(k==='paste')brPaste=v;else brNotes=v;}
+function brSet(id,f,v){const L=brIdeas().map(x=>x.id===id?{...x,[f]:v}:x);brSaveIdeas(L);}
+function brCard(x){
+  const q=PILLARS.find(p=>p[0]===x.pillar),open=!!brOpen[x.id];
+  const sel=(f,opts,cur)=>`<select class="mini" onchange="brSet('${x.id}','${f}',this.value);render()"><option value="">None</option>${opts.map(o=>`<option value="${esc(o[0])}" ${cur===o[0]?'selected':''}>${esc(o[1])}</option>`).join('')}</select>`;
+  const ta=(f,l)=>`<div class="f"><label>${l}</label><textarea style="min-height:54px" onchange="brSet('${x.id}','${f}',this.value)">${esc(x[f]||'')}</textarea></div>`;
+  return `<div class="card" style="padding:10px"><div data-act="brfold" data-arg="${x.id}" style="cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="color:var(--gold2);width:14px">${open?'▾':'▸'}</span><b style="font-weight:600;flex:1;min-width:140px">${esc(x.hook||'(no hook)')}</b>${q?`<span class="nick" style="color:${q[2]};border-color:${q[2]}">${esc(q[1])}</span>`:''}${x.fmt?`<span class="nick">${esc(x.fmt)}</span>`:''}${x.date?`<span class="nick" style="color:var(--gold2)">On calendar ${esc(x.date)}</span>`:''}</div>
+  ${open?`<div style="margin-top:10px"><div class="f"><label>Hook (first line or text on the graphic)</label><textarea style="min-height:54px" onchange="brSet('${x.id}','hook',this.value)">${esc(x.hook||'')}</textarea></div>
+  <div class="bar" style="margin:0 0 8px"><span class="meta" style="margin:0">Pillar</span>${sel('pillar',PILLARS.map(p=>[p[0],p[1]]),x.pillar||'')}<span class="meta" style="margin:0">Format</span>${sel('fmt',BR_FMT.map(f=>[f,f]),x.fmt||'')}</div>
+  ${ta('why','Why it should work')}${ta('insp','Pattern borrowed (a pattern only, never their content)')}${ta('twist','Our twist (what makes it ours)')}${ta('notes','Notes')}
+  <div class="tools" style="margin:6px 0 0"><input type="date" id="brd-${x.id}" value="${esc(x.date||'')}" style="width:auto"/><button class="btn btn-p" data-act="bradd" data-arg="${x.id}">${x.date?'Move on calendar':'Add to calendar'}</button><button class="btn btn-d" data-act="brdel" data-arg="${x.id}">Delete idea</button></div></div>`:''}</div>`;
+}
+function vBrainstorm(){
+  const L=brIdeas(),pill=PILLARS.map(q=>`<option value="${q[0]}" ${brFocus===q[0]?'selected':''}>${esc(q[1])}</option>`).join('');
+  $('view').innerHTML=head('Brainstorm','Copy the prompt into your ChatGPT chat, paste its answer back, and it becomes idea cards you can send to the calendar.')+
+  `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;align-items:start">
+   <div class="card"><span class="lbl" style="margin-top:0">1. Build the prompt</span>
+    <div class="bar" style="margin:6px 0"><span class="meta" style="margin:0">Pillar</span><select class="mini" onchange="brV('focus',this.value)"><option value="">All pillars</option>${pill}</select><span class="meta" style="margin:0">Format</span><select class="mini" onchange="brV('fmt',this.value)"><option value="">Any</option>${BR_FMT.map(f=>`<option ${brFmt===f?'selected':''}>${f}</option>`).join('')}</select><span class="meta" style="margin:0">How many</span><select class="mini" onchange="brV('count',this.value)">${['5','10','15','20'].map(n=>`<option ${brCount===n?'selected':''}>${n}</option>`).join('')}</select></div>
+    <div class="f"><label>Patterns you noticed on similar accounts (optional)</label><textarea style="min-height:70px" onchange="brV('notes',this.value)">${esc(brNotes)}</textarea></div>
+    <div class="tools" style="margin:0"><button class="btn btn-gold" data-act="brcopy">Copy prompt</button></div>
+    <div class="meta" style="margin:6px 0 0">The prompt includes your best Echo posts, your HQ nights and what is already scheduled for the next 2 weeks.</div></div>
+   <div class="card"><span class="lbl" style="margin-top:0">2. Paste ChatGPT's answer</span>
+    <textarea id="br-paste" style="min-height:150px" onchange="brV('paste',this.value)">${esc(brPaste)}</textarea>
+    <div class="tools" style="margin:6px 0 0"><button class="btn btn-p" data-act="brsplit">Split into idea cards</button></div></div></div>`+
+  simHtml()+`<div class="sec">Your ideas (${L.length})</div>`+(L.length?`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:8px;align-items:start">${L.map(brCard).join('')}</div>`:'<div class="empty">No ideas yet.</div>');
+}
+function brAct(a,arg){
+  if(a==='brfold'){brOpen[arg]=!brOpen[arg];render();return;}
+  if(a==='brcopy'){emCopy(brPrompt(),'Prompt copied. Paste it into ChatGPT');return;}
+  if(a==='brsplit'){const ta=$('br-paste');if(ta)brPaste=ta.value;const N=brSplit();if(!N.length){toast('Nothing to split');return;}
+    const L=[...N.map((x,i)=>({...x,id:'b'+Date.now().toString(36)+i})),...brIdeas()];brPaste='';brSaveIdeas(L).then(()=>{toast(N.length+' idea cards added');render();});return;}
+  if(a==='brdel'){if(!confirm('Delete this idea?'))return;brSaveIdeas(brIdeas().filter(x=>x.id!==arg)).then(render);return;}
+  if(a==='bradd'){const x=brIdeas().find(y=>y.id===arg),d=($('brd-'+arg)||{}).value;if(!x||!d){toast('Pick a date first');return;}
+    const type={rook:'rook',bar:'note',atmos:'crowd',nights:'weekly',people:'best',proof:'recap'}[x.pillar]||'note',pid='br_'+arg;
+    const old=posts.find(y=>y.id===pid)||{};
+    quietSave({caption:'',imageUrl:'',created:false,posted:false,...old,id:pid,date:d,time:old.time||'',type,title:x.hook||'Idea',platform:/Story/.test(x.fmt)?'IG Story':TYPES[type].plat,notes:[x.why&&'Why: '+x.why,x.insp&&'Pattern borrowed: '+x.insp,x.twist&&'Our twist: '+x.twist,x.notes].filter(Boolean).join('\n')});
+    brSaveIdeas(brIdeas().map(y=>y.id===arg?{...y,date:d}:y)).then(()=>{toast('On the calendar for '+d);render();});return;}
+}
+function invLow(){return Object.entries(invItems()).map(([id,v])=>[id,{...v,count:invN(id,v)}]).filter(([,v])=>(+v.low||0)>0&&(+v.count||0)<=(+v.low||0));}
 function vInventory(){$('view').innerHTML=head('Inventory','Stock of finished posts.')+invHtml();}
 function invHtml(){
   const items=Object.entries(invItems()),cats=Object.entries(bankData()),types=libList().filter(e=>!e.id.startsWith('cv_')),low=invLow();
   const openMap=(libOv.tplui||{}).invOpen||{};
   const row=([id,v])=>{
-    const n=+v.count||0,isLow=(+v.low||0)>0&&n<=(+v.low||0),open=!!openMap[id];
+    const n=invN(id,v),isLow=(+v.low||0)>0&&n<=(+v.low||0),open=!!openMap[id];
     const head=`<div data-act="ivfold" data-arg="${id}" style="cursor:pointer;display:flex;gap:10px;align-items:center"><span style="color:var(--gold2);width:12px">${open?'▾':'▸'}</span><div style="flex:1;min-width:0"><b style="font-weight:600;font-size:.92rem">${esc(v.name||'Untitled')}</b></div><div style="text-align:right;flex-shrink:0"><b style="font-size:1.05rem;color:${isLow?'var(--rose)':'var(--gold2)'}">${n}</b> <span class="has" style="display:inline">in stock${isLow?' · running low':''}</span></div></div>`;
     if(!open)return `<div class="card" style="padding:10px 12px;margin-bottom:6px;${isLow?'border-color:var(--rose)':''}">${head}</div>`;
     return `<div class="card" style="margin-bottom:8px;${isLow?'border-color:var(--rose)':''}">${head}<div style="margin-top:10px">
       <div class="f" style="max-width:520px"><label>What it is</label><input type="text" data-iv="${id}" data-f="name" value="${esc(v.name||'')}" placeholder="Bar Truths (Snark card)"/></div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><button class="btn btn-g" data-act="ivadj" data-arg="${id}|-1">−1</button><button class="btn btn-g" data-act="ivadj" data-arg="${id}|1">+1</button>
-        <input type="text" inputmode="numeric" id="iva-${id}" placeholder="Made" style="width:80px"/><button class="btn btn-p" data-act="ivadd" data-arg="${id}">Add to stock</button></div>
+      ${hasStock(id)?'':`<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><button class="btn btn-g" data-act="ivadj" data-arg="${id}|-1">−1</button><button class="btn btn-g" data-act="ivadj" data-arg="${id}|1">+1</button>
+        <input type="text" inputmode="numeric" id="iva-${id}" placeholder="Made" style="width:80px"/><button class="btn btn-p" data-act="ivadd" data-arg="${id}">Add to stock</button></div>`}${stockHtml(id)}
       <div class="f2"><div class="f"><label>Warn me at or below</label><input type="text" inputmode="numeric" data-iv="${id}" data-f="low" value="${esc(v.low||'')}" placeholder="5"/></div>
         <div class="f"><label>Counts down when I tick Sched on a post using this bank category</label><select data-iv="${id}" data-f="cat"><option value="">(none)</option>${cats.map(([c,x])=>`<option value="${c}" ${v.cat===c?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
         <div class="f"><label>Or on any post of this type</label><select data-iv="${id}" data-f="type"><option value="">(none)</option>${types.map(e=>`<option value="${e.id}" ${v.type===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select></div></div>
@@ -2957,12 +3179,12 @@ function invHtml(){
 function catInvHtml(c){
   const hit=Object.entries(invItems()).find(([,v])=>v.cat===c);
   if(!hit)return `<div class="f"><label>Inventory</label><div class="meta" style="margin:0 0 6px">Not tracked. Track it to count finished posts and get a low-stock warning.</div><button class="btn btn-g" data-act="ivtrack" data-arg="${c}">Track inventory for this category</button></div>`;
-  const [id,v]=hit,n=+v.count||0,low=(+v.low||0)>0&&n<=(+v.low||0);
+  const [id,v]=hit,n=invN(id,v),low=(+v.low||0)>0&&n<=(+v.low||0);
   return `<div class="f"><label>Inventory (finished posts ready to go; counts down when you tick Sched on a post from this category)</label>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b style="font-size:1.4rem;color:${low?'var(--rose)':'var(--gold2)'}">${n}</b><span class="has" style="display:inline">in inventory${low?' · running low':''}</span>
-    <button class="btn btn-g" data-act="ivadj" data-arg="${id}|-1">−1</button><button class="btn btn-g" data-act="ivadj" data-arg="${id}|1">+1</button>
-    <input type="text" inputmode="numeric" id="iva-${id}" placeholder="Made" style="width:80px"/><button class="btn btn-p" data-act="ivadd" data-arg="${id}">Add to inventory</button></div>
-    <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span class="meta" style="margin:0">Warn me at or below</span><input type="text" inputmode="numeric" data-iv="${id}" data-f="low" value="${esc(v.low||'')}" style="width:70px"/><button class="btn btn-d" data-act="ivdel" data-arg="${id}" style="padding:4px 10px">Stop tracking</button></div></div>`;
+    ${hasStock(id)?'':`<button class="btn btn-g" data-act="ivadj" data-arg="${id}|-1">−1</button><button class="btn btn-g" data-act="ivadj" data-arg="${id}|1">+1</button>
+    <input type="text" inputmode="numeric" id="iva-${id}" placeholder="Made" style="width:80px"/><button class="btn btn-p" data-act="ivadd" data-arg="${id}">Add to inventory</button>`}</div>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span class="meta" style="margin:0">Warn me at or below</span><input type="text" inputmode="numeric" data-iv="${id}" data-f="low" value="${esc(v.low||'')}" style="width:70px"/><button class="btn btn-d" data-act="ivdel" data-arg="${id}" style="padding:4px 10px">Stop tracking</button></div></div>`+stockHtml(id);
 }
 function ivAct(a,arg){
   if(a==='ivtrack'){const cat=bankData()[arg];if(!cat)return;const it=JSON.parse(JSON.stringify(invItems()));it['i'+Date.now().toString(36)]={name:cat.name,count:0,low:5,cat:arg,type:''};invSave(it).then(render);return;}
@@ -3007,7 +3229,7 @@ function exportBuffer(){
   toast(`Instagram ${ig.length} · Facebook ${fb.length}`+(noCap?` · ${noCap} skipped (no caption)`:'')+(igNoImg?` · ${igNoImg} Instagram posts need an image`:''));
 }
 
-window.imgTextPick=imgTextPick;window.embCopyCur=f=>embCopy(editingId,f);window.embUse=embUse;window.closeEdit=closeEdit;window.saveEdit=saveEdit;window.addSlide=addSlide;window.delPost=delPost;window.encore=encore;window.muse=muse;window.libSaveEdit=libSaveEdit;window.ledRule=ledRule;window.libHide=libHide;window.addTags=addTags;window.setWin=setWin;window.tw=null;Object.defineProperty(window,'tw',{get:()=>tw,set:v=>{tw=v;}});Object.defineProperty(window,'twKey',{get:()=>twKey});window.twPick=twPick;window.twAdd=twAdd;window.twDelTask=twDelTask;window.twMove=twMove;window.twNewSet=twNewSet;window.twDelSet=twDelSet;window.twSave=twSave;window.libUpload=libUpload;window.aiCaption=aiCaption;window.capPrompt=capPrompt;window.openGfx=openGfx;window.gfxPick=gfxPick;window.gfxSaveBg=gfxSaveBg;window.gfxUse=gfxUse;window.uploadImg=uploadImg;window.imgPrev=imgPrev;
+window.imgTextPick=imgTextPick;window.embCopyCur=f=>embCopy(editingId,f);window.embUse=embUse;window.closeEdit=closeEdit;window.saveEdit=saveEdit;window.addSlide=addSlide;window.delPost=delPost;window.encore=encore;window.muse=muse;window.libSaveEdit=libSaveEdit;window.ledRule=ledRule;window.libHide=libHide;window.addTags=addTags;window.setWin=setWin;window.tw=null;Object.defineProperty(window,'tw',{get:()=>tw,set:v=>{tw=v;}});Object.defineProperty(window,'twKey',{get:()=>twKey});window.twPick=twPick;window.twAdd=twAdd;window.twDelTask=twDelTask;window.twMove=twMove;window.twNewSet=twNewSet;window.twDelSet=twDelSet;window.twSave=twSave;window.libUpload=libUpload;window.aiCaption=aiCaption;window.capPrompt=capPrompt;window.openGfx=openGfx;window.gfxPick=gfxPick;window.gfxSaveBg=gfxSaveBg;window.gfxUse=gfxUse;window.uploadImg=uploadImg;window.imgPrev=imgPrev;window.brSet=brSet;window.simSet=simSet;window.simPat=simPat;window.brV=brV;window.render=render;window.stockPick=stockPick;window.stockUseNext=stockUseNext;window.stockClear=stockClear;['f-bank','f-type'].forEach(i=>{const e=document.getElementById(i);if(e)e.addEventListener('change',stockForm);});
 window.addEventListener('hashchange',()=>{let h=location.hash.slice(1);if(['library','bank','cadence','inventory'].includes(h)){location.hash='templates';return;}if((TABS.some(t=>t[0]===h)||h==='events')&&h!==tab){editing=false;tab=h;render();}});
 applyTheme(document.documentElement.getAttribute('data-theme')||'dark');
 init();
