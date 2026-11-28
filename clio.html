@@ -3655,6 +3655,7 @@ function pfBody4(p){
   ${sent?`<div class="meta" style="margin:0 0 10px;color:#6fcf8f">${p.buf?'Sent to Buffer '+esc(new Date(p.buf.at).toLocaleString())+'. ':''}It is in your Buffer queue.</div>`:''}
   <div class="f2"><div class="f"><label>Day</label><input type="date" id="pf-date" value="${esc(p.date)}"/></div><div class="f"><label>Time</label><input type="time" id="pf-time" value="${esc(p.time||'12:00')}"/></div></div>
   <div class="f"><label>Where</label><input type="text" id="pf-plat" value="${esc(p.platform||'IG + FB')}"/></div>
+  ${pfErr?`<div class="banner err" style="margin:0 0 10px">${esc(pfErr)}</div>`:''}
   ${chans}
   ${/\/img\/tmp\//.test(p.imageUrl||'')?'':'<div class="meta" style="margin:0 0 8px">This image is not stored online, so you will pick the file from your computer when you press the button.</div>'}
   <div class="tools" style="margin:0"><button class="btn btn-p" data-act="pfsend" ${(c.ig||c.fb)&&!pfBusy?'':'disabled style="opacity:.4"'}>${pfBusy==='send'?'Sending…':sent?'Schedule again to Buffer':'Schedule to Buffer'}</button><button class="btn btn-g" data-act="pfstep" data-arg="3">← Caption</button><input type="file" id="pf-file" accept="image/*" style="display:none" onchange="pfSend(this)"/></div>`;
@@ -3735,17 +3736,18 @@ async function pfSend(inp,preUrl){
   const due=new Date(date+'T'+time+':00');if(isNaN(due)){toast('Check the date and time');return;}
   if(due<new Date()&&!confirm('That time has already passed. Send anyway?'))return;
   const ht=(p.hashtags||'').trim(),text=cap+(ht&&!story?'\n\n'+ht:'');
-  pfBusy='send';pfRender();
+  pfBusy='send';pfErr='';pfRender();
   try{
     let up={url:preUrl};
     if(!preUrl){toast('Preparing the image…');const du=await shrinkJpg(file,1350,.9),blob=await (await fetch(du)).blob();toast('Uploading the image…');up=await apiFetch('/upload?tmp=1',{method:'POST',headers:{'Content-Type':'image/jpeg'},body:blob});}
     toast('Sending to Buffer…');
     const r=await apiFetch('/buffer/post',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,dueAt:due.toISOString(),imageUrl:up.url,channels:chans})});
-    if(!(r.ids||[]).length){toast('Buffer said no: '+((r.errors||[])[0]||'unknown error'));}
+    if(!(r.ids||[]).length){pfErr='Buffer said no: '+((r.errors||[]).join(' · ')||'unknown error');toast('Buffer said no. See the red message.');}
     else{
       const q=pfP();
       await persist({...q,appr:'ok',imgOk:true,created:true,scheduled:true,buf:{at:Date.now(),ids:r.ids},bids:[...new Set([...(q.bids||[]),...r.ids])]});
-      toast('In Buffer for '+due.toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+((r.errors||[]).length?' · but '+r.errors[0]:''));
+      if((r.errors||[]).length)pfErr='Only part of it went through. Buffer did not take: '+r.errors.join(' · ');
+      toast('In Buffer for '+due.toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}));
     }
   }catch(e){toast('Buffer failed: '+e.message);}
   pfBusy='';pfRender();
