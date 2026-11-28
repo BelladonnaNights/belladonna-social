@@ -59,6 +59,13 @@ body.menu-open #navmenu{display:block}
 .btn-g,.btn-gold{background:transparent;border:1px solid var(--border-gold);color:var(--gold);}
 .btn-g:hover,.btn-gold:hover{background:var(--gold-dim)}
 .btn-d{background:none;border:1px solid var(--rose);color:var(--rose);}
+.sch2{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:16px;align-items:start}
+.sch3{display:grid;grid-template-columns:minmax(240px,310px) minmax(0,1fr) minmax(240px,310px);gap:16px;align-items:start}
+@media(max-width:1100px){.sch2,.sch3{grid-template-columns:1fr}}
+.schi{cursor:pointer;display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--border);border-radius:14px;background:var(--surface);margin-bottom:6px}
+.schi:hover{border-color:var(--border-gold)}.schi.on{border-color:var(--gold);background:var(--gold-dim)}
+.schp{border:1px solid var(--border);border-radius:16px;background:var(--surface);padding:14px}
+.schd{display:inline-block;width:10px;height:10px;border-radius:50%;flex-shrink:0}
 .wrap{max-width:none;width:100%;margin:0 auto;padding:1.5rem clamp(1rem,3vw,3rem) 4rem;box-sizing:border-box;}
 .title{font-family:var(--display);font-size:2rem;letter-spacing:.05em;background:var(--gold-shine);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;line-height:1.1;}
 .sub{font-family:var(--serif);font-style:italic;font-size:15px;color:var(--text3);margin:2px 0 16px;letter-spacing:.01em;}
@@ -228,6 +235,7 @@ input.qbox:focus{border-color:var(--gold)!important;box-shadow:0 0 0 3px var(--g
       <div class="tools" style="margin:6px 0 0"><button class="btn btn-g" type="button" id="b-up" onclick="document.getElementById('f-file').click()">Upload image</button><input type="file" id="f-file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="uploadImg(this)"/></div>
       <img id="f-prev" alt="" style="display:none;max-width:140px;max-height:140px;margin-top:8px;border:1px solid var(--border2);border-radius:var(--radius)"/></div>
     <div class="f" id="f-stock"></div>
+    <div class="f" id="f-buf"></div>
     <div class="f"><label>Approval</label><select id="f-appr"><option value="">Not sent for approval</option><option value="wait">Waiting for approval</option><option value="ok">Approved</option><option value="chg">Changes requested</option></select>
       <textarea id="f-apprn" style="min-height:50px;margin-top:6px"></textarea><div class="meta" style="margin:2px 0 0">Note for changes requested. Only Approved posts will be sent to Buffer when auto-posting is added.</div></div>
     <div class="f" id="f-win" style="display:none"></div>
@@ -565,7 +573,7 @@ function applyTheme(t){
   try{localStorage.setItem('bn_clio_theme',t);}catch(e){}
   const b=document.getElementById('th');if(b)b.textContent=t==='dark'?'☀ Light':'☾ Dark';
 }
-const TABS=[['dashboard','Dashboard'],['calendar','Calendar'],['brainstorm','Brainstorm'],['studio','Studio'],['events','Events'],['echo','Echo'],['templates','Templates'],['listings','Listings']];
+const TABS=[['dashboard','Dashboard'],['calendar','Schedule'],['brainstorm','Brainstorm'],['studio','Studio'],['events','Events'],['echo','Echo'],['templates','Templates'],['listings','Listings']];
 if(['library','bank','cadence','inventory'].includes(tab))tab='templates';
 if(!TABS.some(t=>t[0]===tab)&&tab!=='events')tab='dashboard';
 
@@ -737,6 +745,13 @@ const isPublicGig=g=>g.date&&g.status!=='cancelled'&&!/event/i.test(g.kind||'');
 function virtualRows(){
   if(!gigs.length)return [];
   const have=new Set(posts.map(p=>p.id)),from=addDays(todayStr(),-1),out=[];
+  /* special events on the HQ schedule (any gig whose kind says "event") show up on the Events tab as big nights, automatically */
+  gigs.forEach(g=>{
+    if(!g.date||g.date<from||g.status==='cancelled'||!/event/i.test(g.kind||''))return;
+    const id='g_'+g.id+'_ev';if(have.has(id)||((libOv.hide||{}).ids||[]).includes(id))return;
+    const nm=String(g.title||g.name||g.theme||g.event||g.kind||'Event').trim(),v=g.venue||'';
+    out.push({id,date:g.date,time:t24(g.time)||'',type:'big',title:'Big night: '+nm+(v?' at '+v:''),platform:'',caption:'',imageUrl:'',notes:'From the HQ schedule'+((g.host&&g.host!=='Unassigned')?'. Host: '+g.host:''),created:false,posted:false,auto:true,hqSched:true});
+  });
   gigs.forEach(g=>{
     if(!isPublicGig(g)||g.date<from)return;
     const v=g.venue||'venue',k=g.kind||'night',t=t24(g.time);
@@ -869,7 +884,7 @@ const EVENT_TASKS=[
   {k:'hang',t:'Do flyer hang routes',d:14}
 ];
 const evTitle=p=>p.title.replace(/^Big night:\s*/i,'');
-function upcomingEvents(){const t=todayStr();return posts.filter(p=>p.type==='big'&&p.date>=t).sort(sortFn);}
+function upcomingEvents(){const t=todayStr();return (vposts.length?vposts:posts).filter(p=>p.type==='big'&&p.date>=t).sort(sortFn);}
 function daysAway(d){const n=Math.round((new Date(d+'T12:00:00')-new Date(todayStr()+'T12:00:00'))/864e5);return n===0?'Today':n===1?'Tomorrow':n+' days away';}
 function getSets(){const s=(libOv.eventTasks||{}).sets;return (s&&Object.keys(s).length)?s:{default:{name:'Big night',tasks:EVENT_TASKS}};}
 function setFor(p){const S=getSets();return S[p.evKind]||S[Object.keys(S)[0]];}
@@ -889,7 +904,7 @@ function vEventsTab(){
   const evs=upcomingEvents();
   if(evIdx>=evs.length)evIdx=evs.length-1;if(evIdx<0)evIdx=0;
   let body;
-  if(!evs.length)body='<div class="card"><div class="empty">No upcoming big nights on the calendar.</div></div>';
+  if(!evs.length)body='<div class="card"><div class="empty">No upcoming big nights or special events. Events on the HQ schedule appear here by themselves.</div></div>';
   else if(evMode==='all'){
     body=`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">`+evs.map(p=>{const[n,tot]=evProgress(p);
       return `<div class="card"><div class="nick">${esc(daysAway(p.date))} · ${esc(dayName(p.date))}</div><h4 style="font-size:13px;margin:2px 0 6px">${esc(evTitle(p))}</h4>
@@ -910,7 +925,7 @@ function vEventsTab(){
       ${evChecklist(p)}
       <div class="acts" style="margin-top:12px"><button class="btn btn-g" data-act="evopen" data-arg="${esc(p.id)}">Edit event</button></div></div>`;
   }
-  $('view').innerHTML=head('Events','Big nights and everything each one needs.')+
+  $('view').innerHTML=head('Events','Big nights and the special events on the HQ schedule, and everything each one needs.')+
     `<div class="bar"><button class="chip ${evMode==='one'?'on':''}" data-act="evmode" data-arg="one">One at a time</button><button class="chip ${evMode==='all'?'on':''}" data-act="evmode" data-arg="all">All events</button><div class="sp"></div><button class="btn btn-g" data-act="edtasks">Edit checklists</button></div>`+body;
 }
 /* ── DASHBOARD: what needs you today, this week, and how stock and numbers look ── */
@@ -985,11 +1000,13 @@ function emberDash(){
   const need=L.filter(p=>!(p.caption||'').trim()&&!emFor(p.id));
   if(!ready.length&&!need.length&&!Object.keys(emCaps()).length)return '';
   const row=p=>{const c=emFor(p.id),dt=new Date(p.date+'T12:00:00');
-    return `<div style="border-top:1px solid var(--line,#3a2f25);padding:8px 0"><div class="meta" style="margin:0 0 3px"><b>${DN[dt.getDay()]} ${dt.getDate()}</b> · ${esc(postLabel(p))}</div>
-    <div style="white-space:pre-wrap;font-size:14px;line-height:1.5">${esc(c.caption)}</div>${c.hashtags?`<div class="meta" style="margin:4px 0;word-break:break-word">${esc(c.hashtags)}</div>`:''}
-    <div class="tools" style="margin-top:6px"><button class="btn btn-gold" data-act="embcopy" data-arg="${esc(p.id)}|cap">Copy caption</button>${c.hashtags?` <button class="btn btn-g" data-act="embcopy" data-arg="${esc(p.id)}|hash">Copy hashtags</button>`:''} <button class="btn btn-g" data-act="embuse2" data-arg="${esc(p.id)}">Put in post</button> <button class="btn btn-g" data-act="embopen" data-arg="${esc(p.id)}">Open post</button></div></div>`;};
-  return `<div class="sec" style="margin-top:4px"><img src="${emFace()}" alt="" style="width:26px;height:26px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px;border:1px solid #4fa3e0">Sabine's captions <span class="nick" style="color:#4fa3e0">${ready.length} ready</span></div>
-    <div class="card" style="border-color:#4fa3e0"><div class="meta" style="margin:0 0 4px">${ready.length?'Written in your voice. Copy, paste into Buffer, and tick Made when it is scheduled.':'Nothing ready right now.'}${need.length?` ${need.length} post${need.length>1?'s':''} in the next 14 days still need a caption. Sabine writes them in her next run.`:''}</div>${ready.map(row).join('')}</div>`;
+    const ro=!!((libOv.tplui||{}).emRows||{})[p.id];
+    return `<div style="border-top:1px solid var(--line,#3a2f25);padding:8px 0"><div data-act="emrowfold" data-arg="${esc(p.id)}" style="cursor:pointer;display:flex;gap:8px;align-items:center"><span style="color:#4fa3e0;width:14px">${ro?'▾':'▸'}</span><span class="meta" style="margin:0"><b>${DN[dt.getDay()]} ${dt.getDate()}</b> · ${esc(postLabel(p))} · ${esc(p.title)}</span></div>
+    ${ro?`<div style="margin-top:6px;white-space:pre-wrap;font-size:14px;line-height:1.5">${esc(c.caption)}</div>${c.hashtags?`<div class="meta" style="margin:4px 0;word-break:break-word">${esc(c.hashtags)}</div>`:''}
+    <div class="tools" style="margin-top:6px"><button class="btn btn-gold" data-act="embcopy" data-arg="${esc(p.id)}|cap">Copy caption</button>${c.hashtags?` <button class="btn btn-g" data-act="embcopy" data-arg="${esc(p.id)}|hash">Copy hashtags</button>`:''} <button class="btn btn-g" data-act="embuse2" data-arg="${esc(p.id)}">Put in post</button> <button class="btn btn-g" data-act="embopen" data-arg="${esc(p.id)}">Open post</button></div></div>`:''}</div>`;};
+  const so=!!((libOv.tplui||{}).emSec);
+  return `<div class="sec" data-act="emsecfold" style="margin-top:4px;cursor:pointer"><span style="color:#4fa3e0;display:inline-block;width:14px">${so?'▾':'▸'}</span><img src="${emFace()}" alt="" style="width:26px;height:26px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px;border:1px solid #4fa3e0">Sabine's captions <span class="nick" style="color:#4fa3e0">${ready.length} ready</span>${need.length?` <span class="nick">${need.length} waiting for her</span>`:''}</div>
+    ${so?`<div class="card" style="border-color:#4fa3e0"><div class="meta" style="margin:0 0 4px">${ready.length?'Written in your voice. Copy, paste into Buffer, and tick Made when it is scheduled.':'Nothing ready right now.'}${need.length?` ${need.length} post${need.length>1?'s':''} in the next 14 days still need a caption. Sabine writes them in her next run.`:''}</div>${ready.map(row).join('')}</div>`:''}`;
 }
 function vDashboard(){
   const t=todayStr(),real=vposts.filter(p=>!isMile(p)),mine=real.filter(p=>!p.auto&&!isStory(p));
@@ -1091,7 +1108,7 @@ function cadListOnly(){
   cadUnsched()+(sil.length?`<div class="monthh" style="font-size:1.1rem;margin:22px 0 6px">Paused / Retired</div>`+sil.map(e=>cadRow(e,true)).join(''):'')+
   (hid.length?`<div class="monthh" style="font-size:1.1rem;margin:22px 0 6px">Hidden</div>`+hid.map(e=>cadRow(e,true,true)).join(''):'');
 }
-function vCalendar(){vMonth();$('view').insertAdjacentHTML('beforeend','<div class="sec" style="margin-top:28px">Cadence</div>'+cadListOnly());}
+function vCalendar(){vSchedule();$('view').insertAdjacentHTML('beforeend','<div class="sec" style="margin-top:28px">Cadence</div>'+cadListOnly());}
 
 
 
@@ -1198,6 +1215,7 @@ function vEcho(){
   const mx=Math.max(1,...rows.map(x=>x.eng));
   const num=(p,f,l)=>`<div style="width:78px"><div class="lbl" style="margin:0 0 2px">${l}</div><input type="text" inputmode="numeric" data-stat="${esc(p.id)}" data-f="${f}" value="${(p.stats||{})[f]||''}" style="padding:5px 7px"/></div>`;
   $('view').innerHTML=head('Echo','Type in each post\'s numbers from Instagram or Buffer. Echo shows which templates do best.')+
+    `<div class="tools" style="margin:0 0 10px"><button class="btn btn-gold" data-act="echopull">Pull numbers from Buffer</button><span class="meta" style="margin:0">Fills in likes, comments, shares and reach for posts that went out through Buffer. You can still type or fix any number.</span></div>`+
     `<div class="stats"><div class="stat"><b>${withS.length}</b><span>Posts with numbers</span></div><div class="stat"><b>${sum('reach').toLocaleString()}</b><span>Total reach</span></div><div class="stat"><b>${sum('likes').toLocaleString()}</b><span>Likes</span></div><div class="stat"><b>${(sum('comments')+sum('shares')).toLocaleString()}</b><span>Comments + shares</span></div></div>`+
     (best?`<div class="banner">Best post so far: <b>${esc(best.title)}</b> (${esc(dayName(best.date))}) with ${engage(best).toLocaleString()} likes, comments and shares.</div>`:'')+
     (rows.length?`<div class="sec">Average per template</div><div class="card">${rows.map(x=>`<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px"><div style="width:90px" class="nick">${esc(TYPES[x.k]?.l||x.k)} (${x.n})</div><div class="prog" style="flex:1;margin:0"><i style="width:${Math.round(x.eng/mx*100)}%"></i></div><div class="has" style="display:block;width:150px;text-align:right">${x.eng} engaged · ${x.reach} reach</div></div>`).join('')}</div>`:'')+
@@ -1568,6 +1586,10 @@ function act(a,arg){
   else if(a==='tsvenues'){tsAdd([...new Set(gigs.filter(isPublicGig).map(g=>g.venue).filter(Boolean))],'venue');}
   else if(a==='bufsync')syncBuffer(false);
   else if(/^iv(new|del|adj|add|make|fold|track)$/.test(a))ivAct(a,arg);
+  else if(a==='echopull')pullMetrics();
+  else if(a==='emsecfold'){saveLib('tplui',{emSec:!((libOv.tplui||{}).emSec)},true).then(render);}
+  else if(a==='emrowfold'){const o={...((libOv.tplui||{}).emRows||{})};if(o[arg])delete o[arg];else o[arg]=true;saveLib('tplui',{emRows:o},true).then(render);}
+  else if(/^sch(sel|nav|first|move|copy|edit|mk|buf|appr)$/.test(a))schAct(a,arg);
   else if(/^stk(del|back|fold|attach)$/.test(a))stkAct(a,arg);
   else if(/^br(fold|copy|split|del|add)$/.test(a))brAct(a,arg);
   else if(/^sim(fold|new|del|padd|pdel)$/.test(a))simAct(a,arg);
@@ -1619,7 +1641,7 @@ function fillForm(p){
   fillBank(p.bankRef||'');fillImgList(p);
   $('f-grp').value=p.grp||'';
   $('grp-list').innerHTML=[...new Set(posts.map(x=>x.grp).filter(Boolean))].map(g=>`<option value="${esc(g)}">`).join('');
-  renderTags();renderWin();renderSum();curStk=p.stk||null;stockForm();$('f-appr').value=p.appr||'';$('f-apprn').value=p.apprNote||'';$('f-more').open=true;
+  renderTags();renderWin();renderSum();curStk=p.stk||null;curBuf=p.buf||null;stockForm();bufForm();$('f-appr').value=p.appr||'';$('f-apprn').value=p.apprNote||'';$('f-more').open=true;
 }
 function openEdit(id,presetDate){
   editingId=id||null;
@@ -2686,7 +2708,8 @@ async function syncBuffer(manual){
     const same=(p,b)=>{const a=norm(p.caption),c=norm(b.text);return a===c||(a.length>40&&c.length>40&&a.slice(0,80)===c.slice(0,80));};
     let done=0,failed=0;
     for(const p of cand){
-      if((d.sent||[]).some(b=>same(p,b)&&near(p,b))){await persist({...p,created:true,scheduled:true,posted:true});done++;}
+      const hits=(d.sent||[]).filter(b=>same(p,b)&&near(p,b));
+      if(hits.length){await persist({...p,created:true,scheduled:true,posted:true,bids:[...new Set([...(p.bids||[]),...hits.map(b=>b.id)])]});done++;}
       else if((d.failed||[]).some(b=>same(p,b)&&near(p,b)))failed++;
     }
     if(done||failed||manual)toast((done?done+' marked posted from Buffer':'Nothing new from Buffer')+(failed?` · ${failed} failed in Buffer, check it`:''));
@@ -3029,7 +3052,7 @@ function stockForm(){
   const el=$('f-stock');if(!el)return;
   const m=invMatch({bankRef:($('f-bank')||{}).value||'',type:$('f-type').value}),n=m?stockOf(m[0]).ready.length:0;
   el.innerHTML=`<label>Finished image</label>`+(curStk?`<div style="display:flex;gap:10px;align-items:center;margin:0 0 6px"><img src="${esc(curStk.t||'')}" alt="" style="width:74px;height:92px;object-fit:cover;border-radius:6px;border:1px solid var(--border2)"/><div><b style="font-weight:600">${esc(curStk.n)}</b><div class="meta" style="margin:2px 0 0">Find this file on your computer. It moves to Used when you save.</div></div></div>`:'<div class="meta" style="margin:0 0 6px">No image picked yet.</div>')+
-    `<div class="tools" style="margin:0"><button class="btn btn-gold" type="button" onclick="stockUseNext()" ${n?'':'disabled'}>Use next ready image</button>${curStk?'<button class="btn btn-g" type="button" onclick="stockClear()">Put it back</button>':''}</div>`+
+    `<div class="tools" style="margin:0"><button class="btn btn-gold" type="button" onclick="stockUseNext()" ${n?'':'disabled'}>Use next ready image</button><button class="btn btn-g" type="button" onclick="mkOpen()">Make image from template</button>${curStk?'<button class="btn btn-g" type="button" onclick="stockClear()">Put it back</button>':''}</div>`+
     `<div class="meta" style="margin:6px 0 0">${m?esc(m[1].name||'Stock')+': '+n+' ready':'This post does not match an inventory item yet. Pick a Content Bank line above, or link the item to this type in Inventory.'}</div>`;
 }
 function stockUseNext(){
@@ -3152,6 +3175,249 @@ function brAct(a,arg){
     quietSave({caption:'',imageUrl:'',created:false,posted:false,...old,id:pid,date:d,time:old.time||'',type,title:x.hook||'Idea',platform:/Story/.test(x.fmt)?'IG Story':TYPES[type].plat,notes:[x.why&&'Why: '+x.why,x.insp&&'Pattern borrowed: '+x.insp,x.twist&&'Our twist: '+x.twist,x.notes].filter(Boolean).join('\n')});
     brSaveIdeas(brIdeas().map(y=>y.id===arg?{...y,date:d}:y)).then(()=>{toast('On the calendar for '+d);render();});return;}
 }
+/* ── MAKE IMAGE: puts your text onto a template, in the browser. Free, no AI. Drag on the picture to mark where the words go; that text area is saved for the template. ── */
+let mk={tpl:'',img:null,rect:{x:.1,y:.3,w:.8,h:.4},drag:null};
+const MK_FONTS=[['Cinzel','Cinzel (elegant capitals)','600'],['EB Garamond','EB Garamond (serif)','500'],['Bebas Neue','Bebas Neue (bold capitals)','400'],['DM Sans','DM Sans (clean)','500']];
+function mkTplId(){
+  const type=$('f-type').value,ent=libList(true).find(x=>x.id===type)||{},ref=$('f-bank').value,hit=ref?bankFind(ref):null;
+  const bd=((hit&&hit.c)||curBankCat)?bankData()[(hit&&hit.c)||curBankCat]:null;let id=(hit&&hit.cat.canvas)||(bd&&bd.canvas)||'';
+  if(!id){try{id=effTpl(ent)||ent.canvas||'';}catch(e){id=ent.canvas||'';}}return id;}
+function mkEnsure(){
+  if($('mkov'))return;
+  const el=document.createElement('div');el.className='ov';el.id='mkov';
+  el.innerHTML=`<div class="box" style="max-width:940px"><h3>Make image from template</h3>
+  <div style="display:flex;gap:14px;flex-wrap:wrap"><div style="flex:1;min-width:250px">
+   <div class="f"><label>Template</label><select id="mk-tpl"></select></div>
+   <div class="f"><label>Words on the image</label><textarea id="mk-text" style="min-height:110px"></textarea></div>
+   <div class="f2"><div class="f"><label>Font</label><select id="mk-font">${MK_FONTS.map(f=>`<option value="${f[0]}">${f[1]}</option>`).join('')}</select></div><div class="f"><label>Color</label><input type="color" id="mk-color" value="#f0ece0" style="width:100%;height:36px"/></div></div>
+   <div class="f"><label>Biggest size (shrinks by itself to fit the area)</label><input type="range" id="mk-size" min="30" max="220" value="110"/></div>
+   <div class="f2"><div class="f"><label>Across</label><select id="mk-align"><option value="center">Center</option><option value="left">Left</option><option value="right">Right</option></select></div><div class="f"><label>Up and down</label><select id="mk-valign"><option value="middle">Middle</option><option value="top">Top</option><option value="bottom">Bottom</option></select></div></div>
+   <div class="bar" style="margin:0 0 8px"><label><input type="checkbox" id="mk-caps"/> All capitals</label><label><input type="checkbox" id="mk-shadow" checked/> Soft shadow</label></div>
+   <div class="meta" style="margin:0 0 8px">Drag on the picture to draw the box where the words go. The dashed box does not show in the finished image.</div>
+   <div class="tools" style="margin:0"><button class="btn btn-g" type="button" onclick="mkSaveLayout()">Save this text area for the template</button></div>
+  </div><div style="flex:1;min-width:250px"><canvas id="mk-cv" style="width:100%;max-height:62vh;object-fit:contain;border:1px solid var(--border2);border-radius:var(--radius);background:#000;touch-action:none;cursor:crosshair"></canvas></div></div>
+  <div class="tools" style="margin-top:12px"><button class="btn btn-p" type="button" onclick="mkFinish('use')">Use for this post</button><button class="btn btn-gold" type="button" onclick="mkFinish('stock')">Add to stock</button><button class="btn btn-g" type="button" onclick="mkFinish('dl')">Download only</button><button class="btn btn-g" type="button" onclick="document.getElementById('mkov').classList.remove('show')">Close</button></div>
+  <div class="meta" style="margin:6px 0 0">Every button also downloads the PNG to your computer. Keep that file, it is the one you send to Buffer.</div></div>`;
+  document.body.appendChild(el);
+  ['mk-text','mk-font','mk-color','mk-size','mk-align','mk-valign','mk-caps','mk-shadow'].forEach(i=>{$(i).addEventListener('input',()=>mkDraw(true));$(i).addEventListener('change',()=>mkDraw(true));});
+  $('mk-tpl').addEventListener('change',()=>mkLoad($('mk-tpl').value));
+  const cv=$('mk-cv'),pos=e=>{const r=cv.getBoundingClientRect();return {x:Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),y:Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))};};
+  cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);mk.drag=pos(e);});
+  cv.addEventListener('pointermove',e=>{if(!mk.drag)return;const q=pos(e),a=mk.drag;mk.rect={x:Math.min(a.x,q.x),y:Math.min(a.y,q.y),w:Math.max(.05,Math.abs(q.x-a.x)),h:Math.max(.05,Math.abs(q.y-a.y))};mkDraw(true);});
+  cv.addEventListener('pointerup',()=>{mk.drag=null;});
+}
+function mkOpts(){return {font:$('mk-font').value,color:$('mk-color').value,size:+$('mk-size').value,align:$('mk-align').value,valign:$('mk-valign').value,caps:$('mk-caps').checked,shadow:$('mk-shadow').checked};}
+async function mkOpen(){
+  mkEnsure();
+  const L=libList(false).filter(e=>(libOv[e.id]||{}).tplImg);
+  if(!L.length){toast('No template pictures yet. Upload an example under Templates first.');return;}
+  $('mk-tpl').innerHTML=L.map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('');
+  const want=mkTplId();$('mk-tpl').value=L.some(e=>e.id===want)?want:L[0].id;
+  const ref=$('f-bank').value,hit=ref?bankFind(ref):null;
+  $('mk-text').value=$('f-imgtext').value.trim()||(hit&&hit.item&&hit.item.t)||$('f-title').value.trim();
+  $('mkov').classList.add('show');
+  try{await Promise.all(MK_FONTS.map(f=>document.fonts.load(`${f[2]} 40px "${f[0]}"`)));}catch(e){}
+  await mkLoad($('mk-tpl').value);
+}
+async function mkLoad(id){
+  mk.tpl=id;const o=(libOv[id]||{}),t=o.txt||{};
+  mk.rect=t.rect||{x:.1,y:.3,w:.8,h:.4};
+  $('mk-font').value=t.font||'Cinzel';$('mk-color').value=t.color||'#f0ece0';$('mk-size').value=t.size||110;$('mk-align').value=t.align||'center';$('mk-valign').value=t.valign||'middle';$('mk-caps').checked=!!t.caps;$('mk-shadow').checked=t.shadow!==false;
+  mk.img=await loadImg(o.tplImg,true);
+  if(!mk.img){toast('Could not load that template picture');return;}
+  mkDraw(true);
+}
+function mkRender(cv,outline){
+  const img=mk.img;if(!img)return;
+  const k=Math.min(1,1600/Math.max(img.width,img.height));cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);
+  const c=cv.getContext('2d'),W=cv.width,H=cv.height,o=mkOpts(),r=mk.rect;
+  c.drawImage(img,0,0,W,H);
+  let txt=$('mk-text').value;if(o.caps)txt=txt.toUpperCase();
+  const bx=r.x*W,by=r.y*H,bw=r.w*W,bh=r.h*H,wt=(MK_FONTS.find(f=>f[0]===o.font)||[0,0,'500'])[2],paras=txt.split('\n');
+  c.textBaseline='top';c.textAlign=o.align;
+  let size=o.size*W/1080,lines=[],lh=0;
+  for(;size>=14;size-=2){c.font=`${wt} ${size}px "${o.font}"`;lines=[];paras.forEach(q=>{if(!q.trim()){lines.push('');return;}wrapText(c,q.trim(),bw).forEach(l=>lines.push(l));});lh=size*1.22;if(lines.length*lh<=bh)break;}
+  const total=lines.length*lh,y0=o.valign==='top'?by:o.valign==='bottom'?by+bh-total:by+(bh-total)/2,x=o.align==='left'?bx:o.align==='right'?bx+bw:bx+bw/2;
+  c.fillStyle=o.color;if(o.shadow){c.shadowColor='rgba(0,0,0,.7)';c.shadowBlur=size*.18;c.shadowOffsetY=size*.04;}
+  lines.forEach((l,i)=>c.fillText(l,x,y0+i*lh));
+  c.shadowColor='transparent';c.shadowBlur=0;
+  if(outline){c.setLineDash([12,8]);c.lineWidth=Math.max(2,W/400);c.strokeStyle='#c9a96e';c.strokeRect(bx,by,bw,bh);c.setLineDash([]);}
+}
+function mkDraw(outline){const cv=$('mk-cv');if(cv)mkRender(cv,outline);}
+function mkSaveLayout(){const o=mkOpts();saveLib(mk.tpl,{txt:{...o,rect:mk.rect}},true).then(()=>toast('Text area saved for this template'));}
+async function mkFinish(how){
+  const out=document.createElement('canvas');mkRender(out,false);
+  const blob=await new Promise(r=>out.toBlob(r,'image/png'));if(!blob){toast('Could not make the image');return;}
+  const base=($('mk-text').value.trim().slice(0,32).replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'')||'post').toLowerCase(),name='clio-'+base+'-'+Date.now().toString(36).slice(-4)+'.png';
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);
+  const tc=document.createElement('canvas'),k=200/Math.max(out.width,out.height);tc.width=Math.round(out.width*k);tc.height=Math.round(out.height*k);tc.getContext('2d').drawImage(out,0,0,tc.width,tc.height);
+  const t=tc.toDataURL('image/jpeg',.62),sid='m'+Date.now().toString(36);
+  if(how==='use'){curStk={id:sid,n:name,t};stockForm();$('mkov').classList.remove('show');toast('Picked for this post. The file is in your downloads.');}
+  else if(how==='stock'){
+    const m=invMatch({bankRef:$('f-bank').value||'',type:$('f-type').value});
+    if(!m){toast('Downloaded. This post does not match an inventory item, so it was not added to stock.');return;}
+    const d=stockOf(m[0]);if(await stockSave(m[0],[...d.ready,{id:sid,t,n:name,at:Date.now()}],d.used)){toast('Added to '+(m[1].name||'stock')+' and downloaded');stockForm();}
+  }else toast('Downloaded');
+}
+/* ── BUFFER: sends an approved post to Buffer through your Worker. The picture is held in your Cloudflare storage only until Buffer has sent the post, then the Worker deletes it. ── */
+let bufChans=null,curBuf=null;
+function bufCfg(){return libOv.buffer||{};}
+function bufForm(){
+  const el=$('f-buf');if(!el)return;const c=bufCfg();
+  const sel=(id,svc,cur)=>`<select class="mini" id="${id}"><option value="">None</option>${(bufChans||[]).filter(x=>String(x.service||'').toLowerCase()===svc).map(x=>`<option value="${esc(x.id)}|${esc(x.name)}" ${cur===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`;
+  let h=`<label>Buffer</label>`;
+  if(curBuf)h+=`<div class="meta" style="margin:0 0 6px;color:var(--gold2)">Sent to Buffer ${esc(new Date(curBuf.at).toLocaleString())}. The post is in your Buffer queue.</div>`;
+  if(!c.ig&&!c.fb&&!bufChans)h+=`<div class="tools" style="margin:0"><button class="btn btn-g" type="button" onclick="bufLoad()">Connect my Buffer channels</button></div>`;
+  else if(bufChans)h+=`<div class="bar" style="margin:0 0 6px"><span class="meta" style="margin:0">Instagram</span>${sel('buf-ig','instagram',c.ig)}<span class="meta" style="margin:0">Facebook</span>${sel('buf-fb','facebook',c.fb)}<button class="btn btn-p" type="button" onclick="bufSaveCfg()">Save channels</button></div>`;
+  else h+=`<div class="meta" style="margin:0 0 6px">Instagram: ${esc(c.igName||'not set')} · Facebook: ${esc(c.fbName||'not set')} <a href="#" onclick="bufLoad();return false" style="color:var(--gold2)">change</a></div>`;
+  if(c.ig||c.fb)h+=`<div class="tools" style="margin:0"><button class="btn btn-p" type="button" onclick="document.getElementById('buf-file').click()">${curBuf?'Send again to Buffer':'Send to Buffer'}</button><input type="file" id="buf-file" accept="image/*" style="display:none" onchange="bufSend(this)"/></div><div class="meta" style="margin:6px 0 0">Needs: Approved, a caption, a date, and the finished image file (you pick it when you press the button).</div>`;
+  el.innerHTML=h;
+}
+async function bufLoad(){try{toast('Loading your Buffer channels…');const d=await apiFetch('/buffer/channels',{method:'GET'});bufChans=d.channels||[];bufForm();}catch(e){toast('Could not load: '+e.message);}}
+function bufSaveCfg(){
+  const g=id=>{const v=($(id)||{}).value||'',i=v.indexOf('|');return i<0?['','']:[v.slice(0,i),v.slice(i+1)];};
+  const[ig,igName]=g('buf-ig'),[fb,fbName]=g('buf-fb');
+  saveLib('buffer',{ig,igName,fb,fbName},true).then(()=>{bufChans=null;bufForm();toast('Channels saved');});
+}
+async function bufSend(inp){
+  const file=inp.files[0];inp.value='';if(!file)return;
+  const c=bufCfg(),plat=$('f-plat').value,cap=$('f-cap').value.trim(),date=$('f-date').value,time=$('f-time').value||'12:00';
+  if($('f-appr').value!=='ok'){toast('Set Approval to Approved first');return;}
+  if(!cap){toast('Needs a caption first');return;}
+  if(!date){toast('Needs a date');return;}
+  if(/Event/i.test(plat)){toast('Facebook events are made in Facebook, not Buffer');return;}
+  const story=/Story/i.test(plat),wantIG=/IG/i.test(plat),wantFB=/FB/i.test(plat)&&!story,chans=[];
+  if(wantIG){if(!c.ig){toast('Pick your Instagram channel first');return;}chans.push({id:c.ig,kind:story?'story':'post'});}
+  if(wantFB){if(!c.fb){toast('Pick your Facebook channel first');return;}chans.push({id:c.fb,kind:'fb'});}
+  if(!chans.length){toast('Set the platform on this post first');return;}
+  const due=new Date(date+'T'+time+':00');if(isNaN(due)){toast('Check the date and time');return;}
+  if(due<new Date()&&!confirm('That time has already passed. Send anyway?'))return;
+  const ht=$('f-hash').value.trim(),text=cap+(ht&&!story?'\n\n'+ht:'');
+  try{
+    toast('Preparing the image…');
+    const du=await shrinkJpg(file,1350,.9),blob=await (await fetch(du)).blob();
+    toast('Uploading the image…');
+    const up=await apiFetch('/upload?tmp=1',{method:'POST',headers:{'Content-Type':'image/jpeg'},body:blob});
+    toast('Sending to Buffer…');
+    const r=await apiFetch('/buffer/post',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,dueAt:due.toISOString(),imageUrl:up.url,channels:chans})});
+    if(!(r.ids||[]).length){toast('Buffer said no: '+((r.errors||[])[0]||'unknown error'));return;}
+    curBuf={at:Date.now(),ids:r.ids};
+    $('f-created').checked=true;$('f-sched').checked=true;
+    const id=await savePost();
+    if(id){const o=posts.find(x=>x.id===id);if(o)await persist({...o,buf:curBuf,bids:[...new Set([...(o.bids||[]),...r.ids])]});}
+    bufForm();
+    toast('In Buffer for '+due.toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+((r.errors||[]).length?' · but '+r.errors[0]:''));
+  }catch(e){toast('Buffer failed: '+e.message);}
+}
+/* ── ECHO FROM BUFFER: reads each sent post's numbers from Buffer through the Worker ── */
+let pullBusy=false;
+async function pullMetrics(){
+  if(pullBusy)return;
+  if(mode!=='cloud'||!user){toast('Sign in first');return;}
+  const t=todayStr(),cand=posts.filter(p=>!isMile(p)&&(p.bids||[]).length&&p.date<=t&&p.date>=addDays(t,-60));
+  if(!cand.length){toast('No posts yet that went through Buffer. Send or sync one first.');return;}
+  pullBusy=true;toast('Reading numbers from Buffer…');
+  try{
+    const ids=[...new Set(cand.flatMap(p=>p.bids))],byId={};
+    for(let i=0;i<ids.length;i+=15){const d=await apiFetch('/buffer/metrics?ids='+encodeURIComponent(ids.slice(i,i+15).join(',')),{method:'GET'});(d.posts||[]).forEach(x=>byId[x.id]=x.metrics||[]);}
+    let n=0;
+    for(const p of cand){
+      const tot={reach:0,likes:0,comments:0,shares:0,saves:0};let any=false;
+      p.bids.forEach(id=>(byId[id]||[]).forEach(m=>{
+        const k=String((m.type||'')+' '+(m.name||'')).toLowerCase(),v=+m.value||0;if(!v)return;
+        if(/comment/.test(k))tot.comments+=v;else if(/save/.test(k))tot.saves+=v;else if(/share|repost/.test(k))tot.shares+=v;
+        else if(/reaction|like/.test(k)){tot.likes+=v;}else if(/reach/.test(k))tot.reach+=v;else return;any=true;
+      }));
+      if(!any)continue;
+      const old=p.stats||{},st={...old};Object.keys(tot).forEach(k=>{if(tot[k]>0)st[k]=tot[k];});
+      await persist({...p,stats:st});n++;
+    }
+    toast(n?n+' post'+(n>1?'s':'')+' updated from Buffer':'Buffer has no numbers for these posts yet');
+  }catch(e){toast('Could not read Buffer: '+e.message);}
+  pullBusy=false;render();
+}
+/* ── SCHEDULE: the three-column page. Month grid with pictures, Instagram grid, post list, post detail, month and to-do. ── */
+let schSel='',schGlance=true;
+const SCH_OUT=p=>isMile(p)||(p.auto&&(p.type==='tonight'||p.type==='host'));
+function pImg(p){return (p.imageUrl||'').trim()||(p.stk&&p.stk.t)||'';}
+function pDot(p){const a=APPR[p.appr];return p.posted?'#6fcf8f':(a&&p.appr!=='ok'?a[1]:(p.appr==='ok'?'#6fcf8f':(p.scheduled?'var(--gold)':'var(--text3)')));}
+function schTile(p,big){
+  const u=pImg(p),d=pDot(p);
+  return `<div draggable="true" data-pid="${esc(p.id)}" data-act="schsel" data-arg="${esc(p.id)}" title="${esc(p.title)}" style="position:relative;cursor:pointer;aspect-ratio:4/5;border-radius:10px;overflow:hidden;border:2px solid ${schSel===p.id?'var(--gold)':'var(--border)'};background:var(--surface3);display:flex;align-items:center;justify-content:center">${u?`<img src="${esc(u)}" alt="" draggable="false" style="width:100%;height:100%;object-fit:cover"/>`:`<span style="font-size:${big?12:9}px;text-align:center;padding:4px;line-height:1.2;color:var(--text2);font-family:var(--cinzel);letter-spacing:.04em;text-transform:uppercase">${esc(p.title.slice(0,44))}</span>`}<i class="schd" style="position:absolute;top:5px;right:5px;background:${d};border:1px solid rgba(0,0,0,.35)"></i>${/Reel/i.test(p.platform||'')?'<span style="position:absolute;left:5px;bottom:5px;font-size:11px">▶</span>':''}</div>`;
+}
+function vSchedule(){
+  const t=todayStr(),[Y,M]=calMonth.split('-').map(Number),dim=new Date(Y,M,0).getDate(),startDow=(new Date(Y,M-1,1).getDay()+6)%7;
+  const list=vposts.filter(p=>!SCH_OUT(p)&&p.date.startsWith(calMonth)).sort(sortFn);
+  if(!list.some(p=>p.id===schSel))schSel=(list.find(p=>!p.posted&&p.date>=t)||list[0]||{}).id||'';
+  const by={};list.forEach(p=>{(by[p.date]=by[p.date]||[]).push(p);});
+  const monthTitle=new Date(Y,M-1,1).toLocaleDateString('en-US',{month:'long',year:'numeric'});
+  const cells=[];for(let i=0;i<startDow;i++)cells.push(null);for(let d=1;d<=dim;d++)cells.push(Y+'-'+pad(M)+'-'+pad(d));while(cells.length%7)cells.push(null);
+  const grid=cells.map(ds=>{
+    if(!ds)return '<div></div>';const ps=by[ds]||[];
+    return `<div data-sday="${ds}" style="min-height:96px;border-radius:10px;padding:4px;background:${ds===t?'var(--gold-dim)':'transparent'};border:1px solid ${ds===t?'var(--border-gold)':'var(--border)'}"><div class="meta" style="margin:0 0 3px;font-size:11px;${ds===t?'color:var(--gold2)':''}">${+ds.slice(8)}${ps.length>1?` · +${ps.length-1}`:''}</div>${ps.length?schTile(ps[0],false):''}</div>`;
+  }).join('');
+  const ig=vposts.filter(p=>!isMile(p)&&/IG/.test(p.platform||'')&&!/Story/i.test(p.platform||'')&&pImg(p)).sort((a,b)=>sortFn(b,a)).slice(0,15);
+  const cal=`<div class="schp"><div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px"><div class="meta" style="margin:0;text-align:center">MON</div><div class="meta" style="margin:0;text-align:center">TUE</div><div class="meta" style="margin:0;text-align:center">WED</div><div class="meta" style="margin:0;text-align:center">THU</div><div class="meta" style="margin:0;text-align:center">FRI</div><div class="meta" style="margin:0;text-align:center">SAT</div><div class="meta" style="margin:0;text-align:center">SUN</div>${grid}</div>
+    <div class="bar" style="margin:10px 0 0;gap:14px;font-size:12px"><span><i class="schd" style="background:var(--text3)"></i> To make</span><span><i class="schd" style="background:var(--gold)"></i> Scheduled</span><span><i class="schd" style="background:${APPR.wait[1]}"></i> Waiting for approval</span><span><i class="schd" style="background:${APPR.chg[1]}"></i> Changes requested</span><span><i class="schd" style="background:#6fcf8f"></i> Approved or posted</span><span>▶ Reel</span></div></div>`;
+  const igBox=`<div class="schp"><div class="lbl" style="margin:0 0 8px">Your Instagram grid</div>${ig.length?`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:3px">${ig.map(x=>schTile(x,false)).join('')}</div>`:'<div class="meta">Posts with an image show up here, newest first.</div>'}</div>`;
+  /* left list */
+  const wk=d=>addDays(d,-((new Date(d+'T12:00:00').getDay()+6)%7));let lastW='';
+  const left=list.length?list.map(p=>{const w=wk(p.date);let h='';if(w!==lastW){lastW=w;h=`<div class="meta" style="margin:12px 0 6px;letter-spacing:.14em">${esc(new Date(w+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}).toUpperCase())}</div>`;}
+    return h+`<div class="schi ${schSel===p.id?'on':''}" data-act="schsel" data-arg="${esc(p.id)}"><div style="flex:1;min-width:0"><b style="font-weight:600;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.title)}</b><div class="meta" style="margin:2px 0 0">${esc(new Date(p.date+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}))} · ${esc(TYPES[p.type]?TYPES[p.type].l:p.type)}</div></div><i class="schd" style="background:${pDot(p)}"></i></div>`;}).join(''):'<div class="empty">No posts this month.</div>';
+  /* center */
+  const p=list.find(x=>x.id===schSel),ix=list.findIndex(x=>x.id===schSel);let mid='<div class="schp"><div class="empty">Pick a post.</div></div>';
+  if(p){const u=pImg(p),a=APPR[p.appr],dt=new Date(p.date+'T12:00:00');
+    mid=`<div class="schp"><div style="display:flex;align-items:center;gap:10px"><div class="meta" style="margin:0;flex:1;letter-spacing:.14em">POST ${ix+1} OF ${list.length} · ${esc(DN[dt.getDay()].toUpperCase())} ${esc(dt.toLocaleDateString('en-US',{month:'short',day:'numeric'}).toUpperCase())}</div><button class="btn btn-g" data-act="schnav" data-arg="-1" ${ix<=0?'disabled style="opacity:.35"':''}>‹</button><button class="btn btn-g" data-act="schnav" data-arg="1" ${ix>=list.length-1?'disabled style="opacity:.35"':''}>›</button></div>
+    <div style="margin:12px 0;max-width:300px;aspect-ratio:4/5;border-radius:14px;overflow:hidden;border:1px solid var(--border2);background:var(--surface3);display:flex;align-items:center;justify-content:center">${u?`<img src="${esc(u)}" alt="" style="width:100%;height:100%;object-fit:cover"/>`:`<span style="padding:14px;text-align:center;font-family:var(--cinzel);letter-spacing:.06em;text-transform:uppercase;color:var(--text2)">${esc(p.title)}</span>`}</div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="nick">${esc(dayName(p.date))}</span><span class="nick">${esc(TYPES[p.type]?TYPES[p.type].l:p.type)}</span>${p.platform?`<span class="nick">${esc(p.platform)}</span>`:''}${p.stk?`<span class="nick" title="${esc(p.stk.n)}">File: ${esc(p.stk.n)}</span>`:''}</div>
+    <div class="monthh" style="margin:8px 0;border:0;padding:0;font-size:1.5rem">${esc(p.title)}</div>
+    ${(p.notes||'').trim()?`<div class="meta" style="margin:0 0 10px;white-space:pre-wrap">${esc(p.notes)}</div>`:''}
+    <div style="border:1px solid var(--border);border-radius:12px;padding:10px;margin:10px 0"><div style="display:flex;align-items:center;gap:8px"><i class="schd" style="background:${p.posted?'#6fcf8f':(a?a[1]:'var(--text3)')}"></i><span class="lbl" style="margin:0">${p.posted?'Posted':a?(p.appr==='wait'?'Awaiting your approval':p.appr==='ok'?'Approved':'Changes requested'):'Not sent for approval'}</span></div>
+      ${p.appr==='chg'&&p.apprNote?`<div class="meta" style="margin:6px 0 0;white-space:pre-wrap">${esc(p.apprNote)}</div>`:''}
+      <div class="tools" style="margin:8px 0 0"><button class="btn btn-p" data-act="schappr" data-arg="ok" ${p.appr==='ok'?'disabled':''}>Approve</button><button class="btn btn-g" data-act="schappr" data-arg="chg">Request changes</button>${p.appr?`<button class="btn btn-g" data-act="schappr" data-arg="">Clear</button>`:'<button class="btn btn-g" data-act="schappr" data-arg="wait">Send for approval</button>'}</div></div>
+    <div style="border:1px solid var(--border);border-radius:12px;padding:10px;margin:10px 0;background:var(--surface2)"><div style="white-space:pre-wrap;font-size:14px;line-height:1.55">${(p.caption||'').trim()?esc(p.caption):'<span class="meta">No caption yet.</span>'}</div>${(p.hashtags||'').trim()?`<div class="meta" style="margin:6px 0 0;word-break:break-word">${esc(p.hashtags)}</div>`:''}
+      <div class="tools" style="margin:8px 0 0"><button class="btn btn-g" data-act="schedit" data-arg="${esc(p.id)}">Edit caption</button><button class="btn btn-p" data-act="schcopy">Copy caption</button></div></div>
+    <div class="bar" style="margin:10px 0"><span class="lbl" style="margin:0">Day</span><input type="date" id="sch-day" value="${esc(p.date)}" style="width:auto"/><button class="btn btn-g" data-act="schmove">Move</button></div>
+    <div class="tools" style="margin:0"><button class="btn btn-gold" data-act="schmk">Make image</button><button class="btn btn-gold" data-act="schbuf">Send to Buffer</button><button class="btn btn-g" data-act="schedit" data-arg="${esc(p.id)}">Open full post</button></div></div>`;
+  }
+  /* right */
+  const up=list.filter(x=>!x.posted&&x.date>=t);
+  const todo=[['cap','Need a caption',up.filter(x=>!(x.caption||'').trim()).length],['img','Need an image',up.filter(x=>!pImg(x)).length],['wait','Waiting for your approval',list.filter(x=>x.appr==='wait'&&!x.posted).length],['chg','Changes requested',list.filter(x=>x.appr==='chg'&&!x.posted).length],['ok','Approved, ready to send',up.filter(x=>x.appr==='ok'&&!(x.bids||[]).length).length]];
+  const right=`<div class="schp" style="margin-bottom:12px"><div class="lbl" style="margin:0 0 8px">Month</div><div class="mnav" style="margin:0"><button class="btn btn-g" data-act="mprev">‹</button><div class="mt" style="font-size:1rem">${esc(monthTitle)}</div><button class="btn btn-g" data-act="mnext">›</button></div><div class="tools" style="margin:8px 0 0"><button class="btn btn-g" data-act="mtoday">Today</button><button class="btn btn-gold" data-act="newday" data-arg="${t}">+ Add a post</button></div></div>
+   <div class="schp"><div class="lbl" style="margin:0 0 8px">To do this month</div>${todo.map(x=>`<div class="schi" data-act="schfirst" data-arg="${x[0]}" style="${x[2]?'':'opacity:.55'}"><div style="flex:1">${esc(x[1])}</div><b>${x[2]}</b></div>`).join('')}</div>`;
+  $('view').innerHTML=`<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:200px">${head('Schedule','Your posts at a glance. Drag a post to another day to move it.')}</div><button class="btn btn-gold" data-act="newday" data-arg="${t}">+ Add a post</button></div>
+   <div class="sch2" style="margin-bottom:18px">${cal}${igBox}</div>
+   <div class="sch3"><div><div class="lbl" style="margin:0 0 4px">${esc(monthTitle)} · ${list.length} posts</div>${left}</div>${mid}<div>${right}</div></div>`;
+}
+async function schMove(id,date){
+  const p=vposts.find(x=>x.id===id);if(!p||!date||p.date===date)return;
+  await persist({...p,date});toast('Moved to '+dayName(date));render();
+}
+function schAct(a,arg){
+  const p=vposts.find(x=>x.id===schSel);
+  if(a==='schsel'){schSel=arg;render();return;}
+  if(a==='schnav'){const L=vposts.filter(x=>!SCH_OUT(x)&&x.date.startsWith(calMonth)).sort(sortFn),i=L.findIndex(x=>x.id===schSel)+(+arg);if(L[i]){schSel=L[i].id;render();}return;}
+  if(a==='schfirst'){const t=todayStr(),L=vposts.filter(x=>!SCH_OUT(x)&&x.date.startsWith(calMonth)).sort(sortFn),up=L.filter(x=>!x.posted&&x.date>=t);
+    const f={cap:()=>up.find(x=>!(x.caption||'').trim()),img:()=>up.find(x=>!pImg(x)),wait:()=>L.find(x=>x.appr==='wait'&&!x.posted),chg:()=>L.find(x=>x.appr==='chg'&&!x.posted),ok:()=>up.find(x=>x.appr==='ok'&&!(x.bids||[]).length)}[arg];
+    const x=f&&f();if(x){schSel=x.id;render();}return;}
+  if(!p)return;
+  if(a==='schmove'){schMove(p.id,($('sch-day')||{}).value);return;}
+  if(a==='schcopy'){emCopy(p.caption||'','Caption copied');return;}
+  if(a==='schedit'){openEdit(arg||p.id);return;}
+  if(a==='schmk'){openEdit(p.id);mkOpen();return;}
+  if(a==='schbuf'){openEdit(p.id);const f=$('buf-file');if(f)f.click();else toast('Connect your Buffer channels in the post first');return;}
+  if(a==='schappr'){
+    let note=p.apprNote||'';
+    if(arg==='chg'){const n=prompt('What needs to change?',note);if(n===null)return;note=n;}
+    persist({...p,appr:arg,apprNote:arg==='chg'?note:''}).then(()=>{toast(arg==='ok'?'Approved':arg==='chg'?'Changes requested':arg==='wait'?'Sent for approval':'Cleared');render();});
+  }
+}
+(function(){
+  const v=$('view');
+  v.addEventListener('dragstart',e=>{const t=e.target.closest&&e.target.closest('[data-pid]');if(!t)return;e.dataTransfer.setData('text/clio-pid',t.dataset.pid);e.dataTransfer.effectAllowed='move';});
+  v.addEventListener('dragover',e=>{if(e.target.closest&&e.target.closest('[data-sday]')&&(e.dataTransfer.types||[]).includes('text/clio-pid'))e.preventDefault();});
+  v.addEventListener('drop',e=>{const z=e.target.closest&&e.target.closest('[data-sday]');if(!z)return;const id=e.dataTransfer.getData('text/clio-pid');if(!id)return;e.preventDefault();schMove(id,z.dataset.sday);});
+})();
 function invLow(){return Object.entries(invItems()).map(([id,v])=>[id,{...v,count:invN(id,v)}]).filter(([,v])=>(+v.low||0)>0&&(+v.count||0)<=(+v.low||0));}
 function vInventory(){$('view').innerHTML=head('Inventory','Stock of finished posts.')+invHtml();}
 function invHtml(){
@@ -3229,7 +3495,7 @@ function exportBuffer(){
   toast(`Instagram ${ig.length} · Facebook ${fb.length}`+(noCap?` · ${noCap} skipped (no caption)`:'')+(igNoImg?` · ${igNoImg} Instagram posts need an image`:''));
 }
 
-window.imgTextPick=imgTextPick;window.embCopyCur=f=>embCopy(editingId,f);window.embUse=embUse;window.closeEdit=closeEdit;window.saveEdit=saveEdit;window.addSlide=addSlide;window.delPost=delPost;window.encore=encore;window.muse=muse;window.libSaveEdit=libSaveEdit;window.ledRule=ledRule;window.libHide=libHide;window.addTags=addTags;window.setWin=setWin;window.tw=null;Object.defineProperty(window,'tw',{get:()=>tw,set:v=>{tw=v;}});Object.defineProperty(window,'twKey',{get:()=>twKey});window.twPick=twPick;window.twAdd=twAdd;window.twDelTask=twDelTask;window.twMove=twMove;window.twNewSet=twNewSet;window.twDelSet=twDelSet;window.twSave=twSave;window.libUpload=libUpload;window.aiCaption=aiCaption;window.capPrompt=capPrompt;window.openGfx=openGfx;window.gfxPick=gfxPick;window.gfxSaveBg=gfxSaveBg;window.gfxUse=gfxUse;window.uploadImg=uploadImg;window.imgPrev=imgPrev;window.brSet=brSet;window.simSet=simSet;window.simPat=simPat;window.brV=brV;window.render=render;window.stockPick=stockPick;window.stockUseNext=stockUseNext;window.stockClear=stockClear;['f-bank','f-type'].forEach(i=>{const e=document.getElementById(i);if(e)e.addEventListener('change',stockForm);});
+window.imgTextPick=imgTextPick;window.embCopyCur=f=>embCopy(editingId,f);window.embUse=embUse;window.closeEdit=closeEdit;window.saveEdit=saveEdit;window.addSlide=addSlide;window.delPost=delPost;window.encore=encore;window.muse=muse;window.libSaveEdit=libSaveEdit;window.ledRule=ledRule;window.libHide=libHide;window.addTags=addTags;window.setWin=setWin;window.tw=null;Object.defineProperty(window,'tw',{get:()=>tw,set:v=>{tw=v;}});Object.defineProperty(window,'twKey',{get:()=>twKey});window.twPick=twPick;window.twAdd=twAdd;window.twDelTask=twDelTask;window.twMove=twMove;window.twNewSet=twNewSet;window.twDelSet=twDelSet;window.twSave=twSave;window.libUpload=libUpload;window.aiCaption=aiCaption;window.capPrompt=capPrompt;window.openGfx=openGfx;window.gfxPick=gfxPick;window.gfxSaveBg=gfxSaveBg;window.gfxUse=gfxUse;window.uploadImg=uploadImg;window.imgPrev=imgPrev;window.mkOpen=mkOpen;window.mkFinish=mkFinish;window.mkSaveLayout=mkSaveLayout;window.bufLoad=bufLoad;window.bufSaveCfg=bufSaveCfg;window.bufSend=bufSend;window.brSet=brSet;window.simSet=simSet;window.simPat=simPat;window.brV=brV;window.render=render;window.stockPick=stockPick;window.stockUseNext=stockUseNext;window.stockClear=stockClear;['f-bank','f-type'].forEach(i=>{const e=document.getElementById(i);if(e)e.addEventListener('change',stockForm);});
 window.addEventListener('hashchange',()=>{let h=location.hash.slice(1);if(['library','bank','cadence','inventory'].includes(h)){location.hash='templates';return;}if((TABS.some(t=>t[0]===h)||h==='events')&&h!==tab){editing=false;tab=h;render();}});
 applyTheme(document.documentElement.getAttribute('data-theme')||'dark');
 init();
