@@ -1597,7 +1597,7 @@ function act(a,arg){
   else if(a==='echopull')pullMetrics();
   else if(a==='emsecfold'){saveLib('tplui',{emSec:!((libOv.tplui||{}).emSec)},true).then(render);}
   else if(a==='emrowfold'){const o={...((libOv.tplui||{}).emRows||{})};if(o[arg])delete o[arg];else o[arg]=true;saveLib('tplui',{emRows:o},true).then(render);}
-  else if(/^sch(sel|nav|first|move|copy|edit|mk|buf|appr|fill|create|regen|week|flow)$/.test(a))schAct(a,arg);
+  else if(/^sch(sel|nav|first|move|copy|edit|mk|buf|appr|fill|create|regen|week|flow|cell|prev|next)$/.test(a))schAct(a,arg);
   else if(/^pf/.test(a))pfAct(a,arg);
   else if(/^stk(del|back|fold|attach)$/.test(a))stkAct(a,arg);
   else if(/^br(fold|copy|split|del|add)$/.test(a))brAct(a,arg);
@@ -2387,7 +2387,7 @@ function vBank(){
     <div class="f"><label>Make now (what you want made this time)</label><textarea id="bkq-${c}" data-bx="${c}|queue" style="min-height:90px" placeholder="Press + next to a saved line below, or type here">${esc(v.queue||'')}</textarea>
       <div class="tools" style="margin:6px 0 0"><button class="btn btn-gold" data-md="bkcopyq" data-arg="${c}">Copy prompt + these</button><button class="btn btn-g" data-md="bkcopyqo" data-arg="${c}">Copy just these</button><button class="btn btn-g" data-md="bkqback" data-arg="${c}">Put back in bank</button><button class="btn btn-g" data-md="bkqclear" data-arg="${c}">Clear</button></div></div>
     <div class="meta">${un} unused ideas ready to post · <a href="#" data-act="libedit" data-arg="bk:${c}" style="color:var(--gold)">Set how often to post this</a></div>
-    ${its.map(x=>`<div style="display:flex;gap:8px;align-items:center;margin-bottom:5px"><input type="checkbox" data-act="bkused" data-arg="${c}|${x.id}" ${x.used?'checked':''} style="width:17px;height:17px" title="Mark used"/><input type="text" data-bi="${c}|${x.id}" value="${esc(x.t)}" style="${x.used?'opacity:.45;text-decoration:line-through':''}"/><button class="btn btn-g" data-md="bkq" data-arg="${c}|${x.id}" style="padding:4px 12px" title="Add to Make now">+</button><button class="btn btn-d" data-act="bkdel" data-arg="${c}|${x.id}" style="padding:4px 10px">×</button></div>`).join('')}
+    ${bankItemsHtml(c,its)}
     ${simple?'':`<div class="f" style="margin-top:8px"><label>Add (one per line)</label><textarea id="bkadd-${c}" style="min-height:60px" placeholder="Paste or type posts, one on each line"></textarea>
       <div class="tools" style="margin:6px 0 0"><button class="btn btn-g" data-act="bkadd" data-arg="${c}">Add to bank</button></div></div>
 `}    <div class="f"><label>Notes</label><textarea data-bx="${c}|notes" style="min-height:70px" placeholder="Ideas, rules for this category, what works">${esc(v.notes||'')}</textarea></div>
@@ -2472,9 +2472,15 @@ function venueCitiesHtml(){
   return `<div class="card" style="border-color:var(--border-gold)"><div class="f" style="margin-bottom:6px"><label>Venue cities (HQ does not store a city, so Tonight stories use these)</label></div>
   ${names.length?names.map(n=>`<div style="display:flex;gap:8px;align-items:center;margin-bottom:5px"><span class="meta" style="margin:0;width:44%;flex-shrink:0">${esc(n)}</span><input type="text" data-vc="${esc(rtKey(n))}" value="${esc(m[rtKey(n)]||'')}" placeholder="City"/></div>`).join(''):'<div class="meta">Venues appear here once HQ nights load.</div>'}</div>`;
 }
+function bankItemsHtml(c,its){
+  const r=x=>`<div style="display:flex;gap:8px;align-items:center;margin-bottom:5px"><input type="checkbox" data-act="bkused" data-arg="${c}|${x.id}" ${x.used?'checked':''} style="width:17px;height:17px" title="${x.used?'Put back in the unused ideas':'Mark used'}"/><input type="text" data-bi="${c}|${x.id}" value="${esc(x.t)}" style="${x.used?'opacity:.6':''}"/><button class="btn btn-g" data-md="bkq" data-arg="${c}|${x.id}" style="padding:4px 12px" title="Add to Make now">+</button><button class="btn btn-d" data-act="bkdel" data-arg="${c}|${x.id}" style="padding:4px 10px">×</button></div>`;
+  const un=its.filter(x=>!x.used),us=its.filter(x=>x.used),open=!!(((libOv.tplui||{}).bkUsed)||{})[c];
+  return un.map(r).join('')+`<div data-act="bkufold" data-arg="${c}" style="cursor:pointer;color:var(--gold2);font-size:13px;margin:8px 0 4px"><span style="display:inline-block;width:14px">${open?'▾':'▸'}</span>Used (${us.length})</div>`+(open?`<div style="margin:0 0 8px 14px">${us.length?us.map(r).join(''):'<div class="meta">Nothing used yet. Lines move here when Create uses them or you tick the box.</div>'}<div class="f" style="margin-top:6px"><label>Add to Used (one per line)</label><textarea id="bkaddu-${c}" style="min-height:50px"></textarea><div class="tools" style="margin:6px 0 0"><button class="btn btn-g" data-act="bkaddused" data-arg="${c}">Add to Used</button></div></div></div>`:'');
+}
 function bankAct(a,arg){
   const open={...((libOv.bank||{}).open||{})};
   if(a==='bkfold'){if(open[arg])delete open[arg];else open[arg]=true;saveLib('bank',{open},true).then(render);return;}
+  if(a==='bkufold'){const o={...((libOv.tplui||{}).bkUsed||{})};if(o[arg])delete o[arg];else o[arg]=true;saveLib('tplui',{bkUsed:o},true).then(render);return;}
   if(a==='bkopenall'){const o={};Object.keys(bankData()).forEach(k=>o[k]=true);saveLib('bank',{open:o},true).then(render);return;}
   if(a==='bkcloseall'){saveLib('bank',{open:{}},true).then(render);return;}
   const cats=bankData();
@@ -2486,6 +2492,7 @@ function bankAct(a,arg){
   if(a==='bknew'){const id='k'+Date.now().toString(36);cats[id]={name:'New category',canvas:'',badge:'',items:[]};open[id]=true;saveLib('bank',{cats,open}).then(render);return;}
   else if(a==='bkadd'){const el=$('bkadd-'+arg);const L=(el.value||'').split('\n').map(x=>x.trim()).filter(Boolean);if(!L.length){toast('Type or paste something first');return;}
     L.forEach((t,i)=>cats[arg].items.push({id:'i'+Date.now().toString(36)+i,t,used:false}));}
+  else if(a==='bkaddused'){const el=$('bkaddu-'+arg),L=((el&&el.value)||'').split('\n').map(x=>x.trim()).filter(Boolean);if(!L.length){toast('Type or paste something first');return;}L.forEach((t,i)=>cats[arg].items.push({id:'i'+Date.now().toString(36)+i,t,used:true}));}
   else if(a==='bkused'){const[c,i]=arg.split('|'),it=cats[c].items.find(x=>x.id===i);if(it)it.used=!it.used;}
   else if(a==='bkdel'){const[c,i]=arg.split('|');cats[c].items=cats[c].items.filter(x=>x.id!==i);}
   else if(a==='bkcatdel'){if(!confirm('Delete "'+cats[arg].name+'" and everything in it?'))return;delete cats[arg];}
@@ -2862,7 +2869,7 @@ function bankCatHtml(c,v){
     <div class="f"><label>Make now (what you want made this time)</label><textarea id="bkq-${c}" data-bx="${c}|queue" style="min-height:90px" placeholder="Press + next to a saved line below, or type here">${esc(v.queue||'')}</textarea>
       <div class="tools" style="margin:6px 0 0"><button class="btn btn-gold" data-md="bkcopyq" data-arg="${c}">Copy prompt + these</button><button class="btn btn-g" data-md="bkcopyqo" data-arg="${c}">Copy just these</button><button class="btn btn-g" data-md="bkqback" data-arg="${c}">Put back in bank</button><button class="btn btn-g" data-md="bkqclear" data-arg="${c}">Clear</button></div></div>
     <div class="meta">${un} unused ideas ready to post · <a href="#" data-act="libedit" data-arg="bk:${c}" style="color:var(--gold)">Set how often to post this</a></div>
-    ${its.map(x=>`<div style="display:flex;gap:8px;align-items:center;margin-bottom:5px"><input type="checkbox" data-act="bkused" data-arg="${c}|${x.id}" ${x.used?'checked':''} style="width:17px;height:17px" title="Mark used"/><input type="text" data-bi="${c}|${x.id}" value="${esc(x.t)}" style="${x.used?'opacity:.45;text-decoration:line-through':''}"/><button class="btn btn-g" data-md="bkq" data-arg="${c}|${x.id}" style="padding:4px 12px" title="Add to Make now">+</button><button class="btn btn-d" data-act="bkdel" data-arg="${c}|${x.id}" style="padding:4px 10px">×</button></div>`).join('')}
+    ${bankItemsHtml(c,its)}
     ${simple?'':`<div class="f" style="margin-top:8px"><label>Add (one per line)</label><textarea id="bkadd-${c}" style="min-height:60px" placeholder="Paste or type posts, one on each line"></textarea>
       <div class="tools" style="margin:6px 0 0"><button class="btn btn-g" data-act="bkadd" data-arg="${c}">Add to bank</button></div></div>
 `}    <div class="f"><label>Notes</label><textarea data-bx="${c}|notes" style="min-height:70px" placeholder="Ideas, rules for this category, what works">${esc(v.notes||'')}</textarea></div>
@@ -3371,7 +3378,8 @@ async function pullMetrics(){
   pullBusy=false;render();
 }
 /* ── SCHEDULE: the three-column page. Month grid with pictures, Instagram grid, post list, post detail, month and to-do. ── */
-let schSel='',schGlance=true;
+let schSel='',schGlance=true,schIdx={};
+const pCol=p=>(p.posted||p.scheduled||(p.bids||[]).length)?'#6fcf8f':(p.created||pImg(p))?'#e8c46a':'#8a8478';
 const SCH_OUT=p=>isMile(p)||(p.auto&&(p.type==='tonight'||p.type==='host'));
 function pImg(p){return (p.imageUrl||'').trim()||(p.stk&&p.stk.t)||'';}
 function pDot(p){const a=APPR[p.appr];return p.posted?'#6fcf8f':(a&&p.appr!=='ok'?a[1]:(p.appr==='ok'?'#6fcf8f':(p.scheduled?'var(--gold)':'var(--text3)')));}
@@ -3388,11 +3396,12 @@ function vSchedule(){
   const cells=[];for(let i=0;i<startDow;i++)cells.push(null);for(let d=1;d<=dim;d++)cells.push(Y+'-'+pad(M)+'-'+pad(d));while(cells.length%7)cells.push(null);
   const grid=cells.map(ds=>{
     if(!ds)return '<div></div>';const ps=by[ds]||[];
-    return `<div data-sday="${ds}" style="min-height:96px;border-radius:10px;padding:4px;background:${ds===t?'var(--gold-dim)':'transparent'};border:1px solid ${ds===t?'var(--border-gold)':'var(--border)'}"><div class="meta" style="margin:0 0 3px;font-size:11px;${ds===t?'color:var(--gold2)':''}">${+ds.slice(8)}${ps.length>1?` · +${ps.length-1}`:''}</div>${ps.length?schTile(ps[0],false):''}</div>`;
+    return `<div data-sday="${ds}" style="min-height:96px;border-radius:10px;padding:4px;background:${ds===t?'var(--gold-dim)':'transparent'};border:1px solid ${ds===t?'var(--border-gold)':'var(--border)'}"><div class="meta" style="margin:0 0 3px;font-size:11px;${ds===t?'color:var(--gold2)':''}">${+ds.slice(8)}</div>${ps.length?(()=>{const i=Math.min(schIdx[ds]||0,ps.length-1);return schTile(ps[i],false)+`<div style="display:flex;justify-content:center;gap:4px;margin:5px 0 2px;flex-wrap:wrap">${ps.map((q,k)=>`<i data-act="schcell" data-arg="${ds}|=${k}" title="${esc(q.title)}" style="cursor:pointer;width:9px;height:9px;border-radius:50%;background:${pCol(q)};${k===i?'outline:2px solid var(--gold);outline-offset:1px':''}"></i>`).join('')}</div>${ps.length>1?`<div style="display:flex;justify-content:center;align-items:center;gap:8px"><span data-act="schcell" data-arg="${ds}|-1" style="cursor:pointer;padding:0 6px;color:var(--gold2)">‹</span><span class="meta" style="margin:0;font-size:10px">${i+1}/${ps.length}</span><span data-act="schcell" data-arg="${ds}|+1" style="cursor:pointer;padding:0 6px;color:var(--gold2)">›</span></div>`:''}`;})():''}</div>`;
   }).join('');
   const ig=vposts.filter(p=>!isMile(p)&&/IG/.test(p.platform||'')&&!/Story/i.test(p.platform||'')&&pImg(p)).sort((a,b)=>sortFn(b,a)).slice(0,15);
-  const cal=`<div class="schp"><div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px"><div class="meta" style="margin:0;text-align:center">MON</div><div class="meta" style="margin:0;text-align:center">TUE</div><div class="meta" style="margin:0;text-align:center">WED</div><div class="meta" style="margin:0;text-align:center">THU</div><div class="meta" style="margin:0;text-align:center">FRI</div><div class="meta" style="margin:0;text-align:center">SAT</div><div class="meta" style="margin:0;text-align:center">SUN</div>${grid}</div>
-    <div class="bar" style="margin:10px 0 0;gap:14px;font-size:12px"><span><i class="schd" style="background:var(--text3)"></i> To make</span><span><i class="schd" style="background:var(--gold)"></i> Scheduled</span><span><i class="schd" style="background:${APPR.wait[1]}"></i> Waiting for approval</span><span><i class="schd" style="background:${APPR.chg[1]}"></i> Changes requested</span><span><i class="schd" style="background:#6fcf8f"></i> Approved or posted</span><span>▶ Reel</span></div></div>`;
+  const mdiff=(Y*12+M)-((+t.slice(0,4))*12+(+t.slice(5,7))),mnav=`<div class="mnav" style="margin:0 0 10px"><button class="btn btn-g" data-act="schprev" ${mdiff<=-2?'disabled style="opacity:.35"':''}>‹</button><div class="mt" style="font-size:1.05rem">${esc(monthTitle)}</div><button class="btn btn-g" data-act="schnext" ${mdiff>=4?'disabled style="opacity:.35"':''}>›</button><button class="btn btn-g" data-act="mtoday">Today</button></div>`;
+  const cal=`<div class="schp">${mnav}<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px"><div class="meta" style="margin:0;text-align:center">MON</div><div class="meta" style="margin:0;text-align:center">TUE</div><div class="meta" style="margin:0;text-align:center">WED</div><div class="meta" style="margin:0;text-align:center">THU</div><div class="meta" style="margin:0;text-align:center">FRI</div><div class="meta" style="margin:0;text-align:center">SAT</div><div class="meta" style="margin:0;text-align:center">SUN</div>${grid}</div>
+    <div class="bar" style="margin:10px 0 0;gap:14px;font-size:12px"><span><i class="schd" style="background:#8a8478"></i> Not made</span><span><i class="schd" style="background:#e8c46a"></i> Made</span><span><i class="schd" style="background:#6fcf8f"></i> Scheduled</span><span class="meta" style="margin:0">One dot per post that day. Use ‹ › to flip through them.</span><span><i class="schd" style="background:${APPR.wait[1]}"></i> Waiting for approval</span><span><i class="schd" style="background:${APPR.chg[1]}"></i> Changes requested</span><span><i class="schd" style="background:#6fcf8f"></i> Approved or posted</span><span>▶ Reel</span></div></div>`;
   const igBox=`<div class="schp"><div class="lbl" style="margin:0 0 8px">Your Instagram grid</div>${ig.length?`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:3px">${ig.map(x=>schTile(x,false)).join('')}</div>`:'<div class="meta">Posts with an image show up here, newest first.</div>'}</div>`;
   /* left list */
   const wk=d=>addDays(d,-((new Date(d+'T12:00:00').getDay()+6)%7));let lastW='';
@@ -3429,6 +3438,8 @@ function schWords(id,v){const p=vposts.find(x=>x.id===id);if(p)persist({...p,ima
 function autoFillSet(v){saveLib('settings',{autoFill:!!v},true).then(()=>toast(v?'On. Clio will create the next 7 days when you open it.':'Off'));}
 function schAct(a,arg){
   if(a==='schfill'){fillWeek(false);return;}
+  if(a==='schprev'||a==='schnext'){const[y,m]=calMonth.split('-').map(Number),n=new Date(y,m-1+(a==='schnext'?1:-1),1),t=todayStr(),d=(n.getFullYear()*12+n.getMonth()+1)-((+t.slice(0,4))*12+(+t.slice(5,7)));if(d<-2||d>4){toast('You can look back 2 months and ahead 4');return;}calMonth=n.getFullYear()+'-'+pad(n.getMonth()+1);render();return;}
+  if(a==='schcell'){const[d,m]=String(arg).split('|'),n=vposts.filter(x=>!SCH_OUT(x)&&x.date===d).length;if(!n)return;let i=schIdx[d]||0;i=m[0]==='='?+m.slice(1):i+(m[0]==='-'?-1:1);schIdx[d]=(i+n)%n;render();return;}
   if(a==='schweek'){pfWStart=todayStr();pfwRender();$('pfw').classList.add('show');return;}
   if(a==='schflow'){pfOpen(arg);return;}
   const p=vposts.find(x=>x.id===schSel);
