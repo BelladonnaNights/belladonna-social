@@ -191,7 +191,7 @@ input.qbox:focus{border-color:var(--gold)!important;box-shadow:0 0 0 3px var(--g
 </head>
 <body>
 <nav class="nav">
-  <div class="logo-group"><div class="logo">Belladonna</div><div class="logo-sub">Clio</div></div>
+  <div class="logo-group"><div class="logo">Belladonna</div><div class="logo-sub">Clio</div><div id="sab-note" style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#4fa3e0;margin-top:2px;white-space:nowrap">Sabine is here</div></div>
   <div class="tabs" id="tabs"></div>
   <span class="curtab" id="curtab"></span>
   <span class="mode" id="mode">…</span>
@@ -974,8 +974,9 @@ function storyBlock(real,t){
 }
 function isStory(p){return /Story/.test(p.platform||'')&&!isMile(p);}
 /* ── Sabine: caption writer. Her captions come from HQ (agent_config/social) ── */
+const SABINE_HIDDEN=true;
 function emCaps(){return (emCfg&&emCfg.captions)||{};}
-function emFor(id){const c=emCaps()[id];return (c&&c.caption&&c.status!=='skip')?c:null;}
+function emFor(id){if(SABINE_HIDDEN)return null;const c=emCaps()[id];return (c&&c.caption&&c.status!=='skip')?c:null;}
 function emFace(){return emAv||'data:image/jpeg;base64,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'||('data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#1c0f0a"/><circle cx="32" cy="32" r="23" fill="none" stroke="#4fa3e0" stroke-width="2"/><text x="32" y="41" font-size="26" text-anchor="middle" fill="#4fa3e0" font-family="Georgia,serif">E</text></svg>'));}
 function emCopy(t,m){if(!t){toast('Nothing to copy');return;}(navigator.clipboard?navigator.clipboard.writeText(t).then(()=>toast(m||'Copied. Paste it into Buffer'),()=>toast('Could not copy. Select it and copy by hand')):Promise.resolve(toast('Could not copy. Select it and copy by hand')));}
 function embCopy(id,f){const c=emFor(id);if(!c){toast('No caption from Sabine for this post');return;}
@@ -998,6 +999,7 @@ function emberBox(id){
     <div class="tools" style="margin-top:6px">${b('Copy caption','embCopyCur(\'cap\')','btn-gold')} ${c.hashtags?b('Copy hashtags','embCopyCur(\'hash\')'):''} ${b('Use in the caption box','embUse()')}</div></div>`;
 }
 function emberDash(){
+  if(SABINE_HIDDEN)return '';
   const t=todayStr(),lim=addDays(t,14);
   const L=vposts.filter(p=>!isMile(p)&&!p.posted&&!isStory(p)&&p.date>=addDays(t,-1)&&p.date<=lim);
   const ready=L.filter(p=>!(p.caption||'').trim()&&emFor(p.id)).sort(sortFn);
@@ -3457,7 +3459,7 @@ function schAct(a,arg){
 /* ── CREATE: Clio plans a post, makes the image from your template, writes the caption, and puts it in Schedule waiting for your approval. Uses the Worker's AI routes (OpenAI key lives in the Worker). ── */
 
 function crImgPrompt(cat){return (cat&&(cat.imgPrompt||'').trim())||bankPrompt();}
-function crFullPrompt(cat,text,extra){return crImgPrompt(cat)+(extra&&extra.trim()?'\n\nExtra for this one post: '+extra.trim():'')+'\n\nThe template picture is attached. Keep it exactly the same (artwork, frame, fonts, colors, layout) and change only the words and any pictures as described. The final image will be cropped to 4:5, so keep every border, frame line and word inside the middle of the picture and leave a little room at the very top and bottom.\n\nPOSTS:\n'+text;}
+function crFullPrompt(cat,text,extra){return crImgPrompt(cat)+(extra&&extra.trim()?'\n\nExtra for this one post: '+extra.trim():'')+'\n\nThe template picture is attached. Keep it exactly the same (artwork, frame, fonts, colors, layout) and change only the words and any pictures as described. Keep every border, frame line and word fully inside the picture, with a small margin on every side.\n\nPOSTS:\n'+text;}
 function createBox(c,v){
   const cv=v.canvas||'',img=(libOv[cv]||{}).tplImg,e=libList(true).find(x=>x.id===cv),open=!!((libOv.tplui||{}).crOpen||{})[c];
   const unused=(v.items||[]).filter(x=>!x.used),sample=unused[0]?unused[0].t:'(the words for the post go here)';
@@ -3473,11 +3475,14 @@ function createBox(c,v){
 }
 const AUTO_CATS=['quotes','memes','confess','rookasks','rooksays','debates','vibe','inside','crow'];
 let fillBusy=false,autoFillRan=false;
-async function aiText(system,user){const d=await apiFetch('/ai/text',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({system,user})});return String(d.text||'').trim();}
+async function aiText(system,user,imageUrl){const d=await apiFetch('/ai/text',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({system,user,imageUrl:imageUrl||''})});return String(d.text||'').trim();}
 async function aiCropPortrait(url){
   const im=await loadImg(url,true);if(!im)throw new Error('Could not load the new image');
-  const W=1080,H=1350,c=document.createElement('canvas');c.width=W;c.height=H;
-  const k=Math.max(W/im.width,H/im.height),w=im.width*k,h=im.height*k;c.getContext('2d').drawImage(im,(W-w)/2,(H-h)/2,w,h);
+  const W=1080,H=1350,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  const sm=document.createElement('canvas');sm.width=sm.height=8;const sx=sm.getContext('2d');sx.drawImage(im,0,0,8,8);
+  const px=[[0,0],[7,0],[0,7],[7,7]].map(q=>sx.getImageData(q[0],q[1],1,1).data),av=[0,1,2].map(i=>Math.round(px.reduce((a,d)=>a+d[i],0)/4));
+  x.fillStyle='rgb('+av.join(',')+')';x.fillRect(0,0,W,H);
+  const k=Math.min(W/im.width,H/im.height),w=im.width*k,h=im.height*k;x.drawImage(im,(W-w)/2,(H-h)/2,w,h);
   const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));
   const d=await apiFetch('/upload?tmp=1',{method:'POST',headers:{'Content-Type':'image/jpeg'},body:blob});return d.url;
 }
@@ -3510,13 +3515,13 @@ async function aiMakeImage(p,opts){
   }
   if(!text)throw new Error('No idea came back');
   const url=await aiImage(text,tpl,cat,p.imgExtra);
-  const np={...p,title:aiPlain(text).slice(0,70)||p.title,bankRef:ref,bankCat:c,imageText:text,imageUrl:url,stk:null,imgOk:false,appr:'wait',aiMade:true};
+  const np={...p,title:aiPlain(text).slice(0,70)||p.title,bankRef:ref,bankCat:c,imageText:text,imageUrl:url,stk:null,imgOk:false,appr:'wait',aiMade:true,capOpts:[]};
   await persist(np);
   return np;
 }
 async function aiCapOpts(p){
-  const cat=pfCatOf(p)||{},text=pfWordsOf(p)||p.title;
-  const raw=await aiText(capRules()+(cat.capPrompt&&cat.capPrompt.trim()?'\n\nExtra for this kind of post: '+cat.capPrompt.trim():'')+'\n\nWrite 4 different caption options for this post. Each one is complete and ready to post. Put a line containing only ---OPTION--- between the options. Return nothing except the options.','Post type: '+(TYPES[p.type]?TYPES[p.type].l:p.type)+'\nPost title: '+(cat.name||p.title)+'\nPost date: '+p.date+'\nWhat is on the image (the words on the graphic, or what it shows): '+aiPlain(text)+(cat.pnotes?'\nNotes for this kind of post: '+cat.pnotes:''));
+  const cat=pfCatOf(p)||{},text=pfWordsOf(p)||p.title,pr=(cat.name?crImgPrompt(cat):'').trim().slice(0,1200);
+  const raw=await aiText(capRules()+(cat.capPrompt&&cat.capPrompt.trim()?'\n\nExtra for this kind of post: '+cat.capPrompt.trim():'')+'\n\nWrite 4 different caption options for THIS ONE post. Look at the attached image. Every option must be about what this image actually says and shows, in its own words and joke. Do not invent details (venue, time, prize, names) that are not given below. Each option is complete and ready to post. Put a line containing only ---OPTION--- between the options. Return nothing except the options.','Post type: '+(TYPES[p.type]?TYPES[p.type].l:p.type)+'\nPost date: '+p.date+'\nThe words on the image, and any picture description: '+aiPlain(text)+(pr?'\nThe instructions the image was made from:\n'+pr:'')+(p.imgExtra&&p.imgExtra.trim()?'\nExtra instructions for this image: '+p.imgExtra.trim():'')+(cat.pnotes?'\nNotes for this kind of post: '+cat.pnotes:''),/\/img\//.test(p.imageUrl||'')?p.imageUrl:'');
   const o=capSplit(raw).slice(0,6).map(capTags).filter(x=>x.t);
   if(!o.length)throw new Error('No captions came back');
   return o;
@@ -3600,16 +3605,20 @@ function pfBody1(p){
   ${cat?`<div style="display:flex;gap:12px;align-items:center;margin:0 0 12px">${tpl?`<img src="${esc(tpl)}" alt="" data-act="tplview" data-arg="${esc(cat.canvas)}" title="Click to see it bigger" style="width:72px;aspect-ratio:4/5;object-fit:cover;border-radius:8px;border:1px solid var(--border2);cursor:pointer"/>`:''}<div><b style="font-weight:600">${esc(e?e.name:'No template')}</b><div class="meta" style="margin:2px 0 0">${tpl?'The AI starts from this picture.':'This template has no example picture yet. Add one under Templates.'} ${unused} unused idea${unused===1?'':'s'} in ${esc(cat.name)}.</div></div></div>`:''}
   <div class="f"><label>Words on the image</label><textarea id="pf-words" style="min-height:90px" onchange="pfCapEdit('imageText',this.value)">${esc(words)}</textarea><div class="meta" style="margin:4px 0 0">Leave it empty and Clio uses the next unused idea from the bank, or thinks up a new one.</div></div>
   ${pfErr?`<div class="banner err" style="margin:0 0 10px">${esc(pfErr)}</div>`:''}
-  <div class="tools" style="margin:0"><button class="btn btn-g" data-act="pfprompt">See the prompt</button>${words?'<button class="btn btn-g" data-act="pfnewidea">Use a different idea</button>':''}<button class="btn btn-p" data-act="pfmake" ${cat&&tpl&&!pfBusy?'':'disabled style="opacity:.4"'}>${pImg(p)?'Make a new image':'Make the image'}</button>${pImg(p)?'<button class="btn btn-g" data-act="pfstep" data-arg="2">Next: image →</button>':''}</div>`;
+  <div class="tools" style="margin:0"><button class="btn btn-g" data-act="pfprompt">See the prompt</button>${words?'<button class="btn btn-g" data-act="pfnewidea">Use a different idea</button>':''}<button class="btn btn-p" data-act="pfmake" ${cat&&tpl&&!pfBusy?'':'disabled style="opacity:.4"'}>${pImg(p)?'Make a new image':'Make the image'}</button>${pImg(p)?'<button class="btn btn-g" data-act="pfstep" data-arg="2">Next: image →</button>':''}</div>${pfOther(p)}`;
 }
 function pfBody2(p){
   const u=pImg(p);
   if(pfBusy==='img')return `<div class="empty" style="padding:2rem 0">Making the image. This takes about a minute…</div>`;
   const st=invMatch({bankRef:p.bankRef||'',type:p.type}),n=st?stockOf(st[0]).ready.length:0;
-  return `${u?`<div style="max-width:300px;aspect-ratio:4/5;border-radius:14px;overflow:hidden;border:1px solid var(--border2);margin:0 0 12px"><img src="${esc(u)}" alt="" style="width:100%;height:100%;object-fit:cover"/></div>`:'<div class="empty">No image yet. Go back to step 1 and press Make the image.</div>'}
+  return `${u?`<div style="display:flex;justify-content:center;margin:0 0 12px"><div style="width:min(100%,360px);aspect-ratio:4/5;border-radius:14px;overflow:hidden;border:1px solid var(--border2);background:#0b0b0b;display:flex;align-items:center;justify-content:center"><img src="${esc(u)}" alt="" style="max-width:100%;max-height:100%;object-fit:contain;display:block"/></div></div>`:'<div class="empty">No image yet. Go back to step 1 and press Make the image.</div>'}
   ${p.imgOk?'<div class="meta" style="margin:0 0 8px;color:#6fcf8f">You approved this image.</div>':''}
   <div class="tools" style="margin:0 0 10px"><button class="btn btn-p" data-act="pfapprove" ${u?'':'disabled style="opacity:.4"'}>${p.imgOk?'Next: caption →':'Approve this image'}</button><button class="btn btn-g" data-act="pfmake">Make a new one</button><button class="btn btn-g" data-act="pfstep" data-arg="1">Change the prompt</button></div>
-  <details><summary class="meta" style="cursor:pointer">Other ways to get an image</summary><div class="tools" style="margin:8px 0 0"><button class="btn btn-g" data-act="pfstock" ${n?'':'disabled style="opacity:.4"'}>Use next ready image${st?' ('+n+')':''}</button><button class="btn btn-g" data-act="pfupload">Upload my own image</button><input type="file" id="pf-up" accept="image/*" style="display:none" onchange="pfFile(this)"/></div></details>`;
+  ${pfOther(p)}`;
+}
+function pfOther(p){
+  const st=invMatch({bankRef:p.bankRef||'',type:p.type}),n=st?stockOf(st[0]).ready.length:0;
+  return `<details style="margin:12px 0 0"><summary class="meta" style="cursor:pointer">Other ways to get an image</summary><div class="tools" style="margin:8px 0 0"><button class="btn btn-g" data-act="pfstock" ${n?'':'disabled style="opacity:.4"'}>Use next ready image${st?' ('+n+')':''}</button><button class="btn btn-g" data-act="pfupload">Upload my own image</button><input type="file" id="pf-up" accept="image/*" style="display:none" onchange="pfFile(this)"/></div></details>`;
 }
 function pfBody3(p){
   const L=pfOpts(p),c=emFor(p.id);
@@ -3735,7 +3744,7 @@ async function pfAct(a,arg){
   if(a==='pfprompt'){pfpRender();$('pfp').classList.add('show');return;}
   if(a==='pfmake'){pfMake();return;}
   if(a==='pfnewidea'){await persist({...p,imageText:'',bankRef:''});pfRender();return;}
-  if(a==='pfapprove'){if(!p.imgOk)await persist({...p,imgOk:true,appr:'ok'});pfStep=3;pfRender();return;}
+  if(a==='pfapprove'){if(!p.imgOk)await persist({...p,imgOk:true,appr:'ok'});pfStep=3;pfRender();if(!pfOpts(pfP()).length)pfWrite();return;}
   if(a==='pfuse'){pfUse(arg);return;}
   if(a==='pfwrite'){pfWrite();return;}
   if(a==='pfstock'){pfStock();return;}
