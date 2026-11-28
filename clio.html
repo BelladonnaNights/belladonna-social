@@ -1144,7 +1144,7 @@ let echoF='need';
 function engage(p){const s=p.stats||{};return (+s.likes||0)+(+s.comments||0)+(+s.shares||0);}
 /* ── BIG NIGHTS FROM HQ / PLANNER: any gig_schedule entry ticked "Big night" becomes a Big Night post here ── */
 let gigsLoaded=false,postsLoaded=false,libLoaded=false,bigTimer=null;
-function bigSoon(){clearTimeout(bigTimer);bigTimer=setTimeout(()=>{syncBigNights().catch(e=>console.warn('big nights sync:',e));},1200);}
+function bigSoon(){clearTimeout(bigTimer);bigTimer=setTimeout(()=>{syncBigNights().catch(e=>console.warn('big nights sync:',e)).then(()=>autoFillCheck());},1200);}
 async function rawDel(id){posts=posts.filter(p=>p.id!==id);if(mode==='cloud')await fs.deleteDoc(fs.doc(db,COL_POSTS,id));}
 function campNights(){
   const d=libOv.sponsors||{},wk=d.weeks||{},pr=d.prospects||{},out=[];
@@ -1589,7 +1589,7 @@ function act(a,arg){
   else if(a==='echopull')pullMetrics();
   else if(a==='emsecfold'){saveLib('tplui',{emSec:!((libOv.tplui||{}).emSec)},true).then(render);}
   else if(a==='emrowfold'){const o={...((libOv.tplui||{}).emRows||{})};if(o[arg])delete o[arg];else o[arg]=true;saveLib('tplui',{emRows:o},true).then(render);}
-  else if(/^sch(sel|nav|first|move|copy|edit|mk|buf|appr)$/.test(a))schAct(a,arg);
+  else if(/^sch(sel|nav|first|move|copy|edit|mk|buf|appr|fill|create|regen)$/.test(a))schAct(a,arg);
   else if(/^stk(del|back|fold|attach)$/.test(a))stkAct(a,arg);
   else if(/^br(fold|copy|split|del|add)$/.test(a))brAct(a,arg);
   else if(/^sim(fold|new|del|padd|pdel)$/.test(a))simAct(a,arg);
@@ -3284,7 +3284,7 @@ function bufForm(){
   if(!c.ig&&!c.fb&&!bufChans)h+=`<div class="tools" style="margin:0"><button class="btn btn-g" type="button" onclick="bufLoad()">Connect my Buffer channels</button></div>`;
   else if(bufChans)h+=`<div class="bar" style="margin:0 0 6px"><span class="meta" style="margin:0">Instagram</span>${sel('buf-ig','instagram',c.ig)}<span class="meta" style="margin:0">Facebook</span>${sel('buf-fb','facebook',c.fb)}<button class="btn btn-p" type="button" onclick="bufSaveCfg()">Save channels</button></div>`;
   else h+=`<div class="meta" style="margin:0 0 6px">Instagram: ${esc(c.igName||'not set')} · Facebook: ${esc(c.fbName||'not set')} <a href="#" onclick="bufLoad();return false" style="color:var(--gold2)">change</a></div>`;
-  if(c.ig||c.fb)h+=`<div class="tools" style="margin:0"><button class="btn btn-p" type="button" onclick="document.getElementById('buf-file').click()">${curBuf?'Send again to Buffer':'Send to Buffer'}</button><input type="file" id="buf-file" accept="image/*" style="display:none" onchange="bufSend(this)"/></div><div class="meta" style="margin:6px 0 0">Needs: Approved, a caption, a date, and the finished image file (you pick it when you press the button).</div>`;
+  if(c.ig||c.fb)h+=`<div class="tools" style="margin:0"><button class="btn btn-p" type="button" onclick="bufGo()">${curBuf?'Send again to Buffer':'Send to Buffer'}</button><input type="file" id="buf-file" accept="image/*" style="display:none" onchange="bufSend(this)"/></div><div class="meta" style="margin:6px 0 0">Needs: Approved, a caption, a date, and an image. Images Clio made are sent as they are; for your own image you pick the file when you press the button.</div>`;
   el.innerHTML=h;
 }
 async function bufLoad(){try{toast('Loading your Buffer channels…');const d=await apiFetch('/buffer/channels',{method:'GET'});bufChans=d.channels||[];bufForm();}catch(e){toast('Could not load: '+e.message);}}
@@ -3293,8 +3293,13 @@ function bufSaveCfg(){
   const[ig,igName]=g('buf-ig'),[fb,fbName]=g('buf-fb');
   saveLib('buffer',{ig,igName,fb,fbName},true).then(()=>{bufChans=null;bufForm();toast('Channels saved');});
 }
-async function bufSend(inp){
-  const file=inp.files[0];inp.value='';if(!file)return;
+function bufGo(){
+  const c=bufCfg();if(!c.ig&&!c.fb){toast('Connect your Buffer channels in the post first');return;}
+  const u=($('f-img')||{}).value||'';
+  if(/\/img\/tmp\//.test(u))bufSend(null,u);else{const f=$('buf-file');if(f)f.click();}
+}
+async function bufSend(inp,preUrl){
+  const file=inp?inp.files[0]:null;if(inp)inp.value='';if(!file&&!preUrl)return;
   const c=bufCfg(),plat=$('f-plat').value,cap=$('f-cap').value.trim(),date=$('f-date').value,time=$('f-time').value||'12:00';
   if($('f-appr').value!=='ok'){toast('Set Approval to Approved first');return;}
   if(!cap){toast('Needs a caption first');return;}
@@ -3308,10 +3313,13 @@ async function bufSend(inp){
   if(due<new Date()&&!confirm('That time has already passed. Send anyway?'))return;
   const ht=$('f-hash').value.trim(),text=cap+(ht&&!story?'\n\n'+ht:'');
   try{
-    toast('Preparing the image…');
-    const du=await shrinkJpg(file,1350,.9),blob=await (await fetch(du)).blob();
-    toast('Uploading the image…');
-    const up=await apiFetch('/upload?tmp=1',{method:'POST',headers:{'Content-Type':'image/jpeg'},body:blob});
+    let up={url:preUrl};
+    if(!preUrl){
+      toast('Preparing the image…');
+      const du=await shrinkJpg(file,1350,.9),blob=await (await fetch(du)).blob();
+      toast('Uploading the image…');
+      up=await apiFetch('/upload?tmp=1',{method:'POST',headers:{'Content-Type':'image/jpeg'},body:blob});
+    }
     toast('Sending to Buffer…');
     const r=await apiFetch('/buffer/post',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,dueAt:due.toISOString(),imageUrl:up.url,channels:chans})});
     if(!(r.ids||[]).length){toast('Buffer said no: '+((r.errors||[])[0]||'unknown error'));return;}
@@ -3392,14 +3400,15 @@ function vSchedule(){
     <div style="border:1px solid var(--border);border-radius:12px;padding:10px;margin:10px 0;background:var(--surface2)"><div style="white-space:pre-wrap;font-size:14px;line-height:1.55">${(p.caption||'').trim()?esc(p.caption):'<span class="meta">No caption yet.</span>'}</div>${(p.hashtags||'').trim()?`<div class="meta" style="margin:6px 0 0;word-break:break-word">${esc(p.hashtags)}</div>`:''}
       <div class="tools" style="margin:8px 0 0"><button class="btn btn-g" data-act="schedit" data-arg="${esc(p.id)}">Edit caption</button><button class="btn btn-p" data-act="schcopy">Copy caption</button></div></div>
     <div class="bar" style="margin:10px 0"><span class="lbl" style="margin:0">Day</span><input type="date" id="sch-day" value="${esc(p.date)}" style="width:auto"/><button class="btn btn-g" data-act="schmove">Move</button></div>
-    <div class="tools" style="margin:0"><button class="btn btn-gold" data-act="schmk">Make image</button><button class="btn btn-gold" data-act="schbuf">Send to Buffer</button><button class="btn btn-g" data-act="schedit" data-arg="${esc(p.id)}">Open full post</button></div></div>`;
+    <div class="tools" style="margin:0"><button class="btn btn-gold" data-act="schcreate">${pImg(p)?'Create a new version':'Create with AI'}</button>${p.aiMade&&pImg(p)?'<button class="btn btn-g" data-act="schregen">New image, same words</button>':''}<button class="btn btn-g" data-act="schmk">Make image</button><button class="btn btn-gold" data-act="schbuf">Send to Buffer</button><button class="btn btn-g" data-act="schedit" data-arg="${esc(p.id)}">Open full post</button></div></div>`;
   }
   /* right */
   const up=list.filter(x=>!x.posted&&x.date>=t);
   const todo=[['cap','Need a caption',up.filter(x=>!(x.caption||'').trim()).length],['img','Need an image',up.filter(x=>!pImg(x)).length],['wait','Waiting for your approval',list.filter(x=>x.appr==='wait'&&!x.posted).length],['chg','Changes requested',list.filter(x=>x.appr==='chg'&&!x.posted).length],['ok','Approved, ready to send',up.filter(x=>x.appr==='ok'&&!(x.bids||[]).length).length]];
   const right=`<div class="schp" style="margin-bottom:12px"><div class="lbl" style="margin:0 0 8px">Month</div><div class="mnav" style="margin:0"><button class="btn btn-g" data-act="mprev">‹</button><div class="mt" style="font-size:1rem">${esc(monthTitle)}</div><button class="btn btn-g" data-act="mnext">›</button></div><div class="tools" style="margin:8px 0 0"><button class="btn btn-g" data-act="mtoday">Today</button><button class="btn btn-gold" data-act="newday" data-arg="${t}">+ Add a post</button></div></div>
    <div class="schp"><div class="lbl" style="margin:0 0 8px">To do this month</div>${todo.map(x=>`<div class="schi" data-act="schfirst" data-arg="${x[0]}" style="${x[2]?'':'opacity:.55'}"><div style="flex:1">${esc(x[1])}</div><b>${x[2]}</b></div>`).join('')}</div>`;
-  $('view').innerHTML=`<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:200px">${head('Schedule','Your posts at a glance. Drag a post to another day to move it.')}</div><button class="btn btn-gold" data-act="newday" data-arg="${t}">+ Add a post</button></div>
+  $('view').innerHTML=`<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:200px">${head('Schedule','Your posts at a glance. Drag a post to another day to move it.')}</div> <button class="btn btn-p" data-act="schfill">${fillBusy?'Creating…':'Create next week'}</button><button class="btn btn-gold" data-act="newday" data-arg="${t}">+ Add a post</button></div>
+   <div class="meta" style="margin:-6px 0 12px"><label><input type="checkbox" ${((libOv.settings||{}).autoFill)?'checked':''} onchange="autoFillSet(this.checked)"/> Create the next 7 days by itself when I open Clio (${fillSlots().length} post${fillSlots().length===1?'':'s'} waiting to be made)</label></div>
    <div class="sch2" style="margin-bottom:18px">${cal}${igBox}</div>
    <div class="sch3"><div><div class="lbl" style="margin:0 0 4px">${esc(monthTitle)} · ${list.length} posts</div>${left}</div>${mid}<div>${right}</div></div>`;
 }
@@ -3407,7 +3416,9 @@ async function schMove(id,date){
   const p=vposts.find(x=>x.id===id);if(!p||!date||p.date===date)return;
   await persist({...p,date});toast('Moved to '+dayName(date));render();
 }
+function autoFillSet(v){saveLib('settings',{autoFill:!!v},true).then(()=>toast(v?'On. Clio will create the next 7 days when you open it.':'Off'));}
 function schAct(a,arg){
+  if(a==='schfill'){fillWeek(false);return;}
   const p=vposts.find(x=>x.id===schSel);
   if(a==='schsel'){schSel=arg;render();return;}
   if(a==='schnav'){const L=vposts.filter(x=>!SCH_OUT(x)&&x.date.startsWith(calMonth)).sort(sortFn),i=L.findIndex(x=>x.id===schSel)+(+arg);if(L[i]){schSel=L[i].id;render();}return;}
@@ -3416,10 +3427,11 @@ function schAct(a,arg){
     const x=f&&f();if(x){schSel=x.id;render();}return;}
   if(!p)return;
   if(a==='schmove'){schMove(p.id,($('sch-day')||{}).value);return;}
+  if(a==='schcreate'||a==='schregen'){if(fillBusy)return;fillBusy=true;toast('Creating…');aiMakePost(p,{keepText:a==='schregen'}).then(()=>toast('Done. Check it below.')).catch(e=>toast('Could not create: '+e.message)).then(()=>{fillBusy=false;render();});return;}
   if(a==='schcopy'){emCopy(p.caption||'','Caption copied');return;}
   if(a==='schedit'){openEdit(arg||p.id);return;}
   if(a==='schmk'){openEdit(p.id);mkOpen();return;}
-  if(a==='schbuf'){openEdit(p.id);const f=$('buf-file');if(f)f.click();else toast('Connect your Buffer channels in the post first');return;}
+  if(a==='schbuf'){openEdit(p.id);bufGo();return;}
   if(a==='schappr'){
     let note=p.apprNote||'';
     if(arg==='chg'){const n=prompt('What needs to change?',note);if(n===null)return;note=n;}
@@ -3432,6 +3444,78 @@ function schAct(a,arg){
   v.addEventListener('dragover',e=>{if(e.target.closest&&e.target.closest('[data-sday]')&&(e.dataTransfer.types||[]).includes('text/clio-pid'))e.preventDefault();});
   v.addEventListener('drop',e=>{const z=e.target.closest&&e.target.closest('[data-sday]');if(!z)return;const id=e.dataTransfer.getData('text/clio-pid');if(!id)return;e.preventDefault();schMove(id,z.dataset.sday);});
 })();
+/* ── CREATE: Clio plans a post, makes the image from your template, writes the caption, and puts it in Schedule waiting for your approval. Uses the Worker's AI routes (OpenAI key lives in the Worker). ── */
+const AUTO_CATS=['quotes','memes','confess','rookasks','rooksays','debates','vibe','inside','crow'];
+let fillBusy=false,autoFillRan=false;
+async function aiText(system,user){const d=await apiFetch('/ai/text',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({system,user})});return String(d.text||'').trim();}
+async function aiCropPortrait(url){
+  const im=await loadImg(url,true);if(!im)throw new Error('Could not load the new image');
+  const W=1080,H=1350,c=document.createElement('canvas');c.width=W;c.height=H;
+  const k=Math.max(W/im.width,H/im.height),w=im.width*k,h=im.height*k;c.getContext('2d').drawImage(im,(W-w)/2,(H-h)/2,w,h);
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));
+  const d=await apiFetch('/upload?tmp=1',{method:'POST',headers:{'Content-Type':'image/jpeg'},body:blob});return d.url;
+}
+async function aiImage(text,tplUrl){
+  const prompt=bankPrompt()+'\n\nThe template picture is attached. Keep it exactly the same (artwork, frame, fonts, colors, layout) and change only the words and any pictures as described. The final image will be cropped to 4:5, so keep every border, frame line and word inside the middle of the picture and leave a little room at the very top and bottom.\n\nPOSTS:\n'+text;
+  const d=await apiFetch('/ai/image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,templateUrl:tplUrl})});
+  return aiCropPortrait(d.url);
+}
+function aiPlain(t){return String(t||'').replace(/\*\*(.*?)\*\*/g,'[picture: $1]').replace(/\[(.*?)\]/g,'$1').trim();}
+async function aiIdea(c,cat){
+  const top=posts.filter(x=>!isMile(x)&&x.stats&&engage(x)>0).sort((a,b)=>engage(b)-engage(a)).slice(0,6).map(x=>'- '+x.title+' ('+engage(x)+')');
+  const used=(cat.items||[]).slice(-30).map(x=>'- '+x.t);
+  const sim=simPatterns().slice(0,8);
+  const user='Category: '+cat.name+(cat.pnotes?'\nNotes for this kind of post: '+cat.pnotes:'')+(cat.examples?'\nExamples of the style:\n'+cat.examples:'')+(used.length?'\nAlready used or saved (do not repeat or lightly reword):\n'+used.join('\n'):'')+(top.length?'\nWhat has worked for us lately:\n'+top.join('\n'):'')+(sim.length?'\nPatterns noticed on similar accounts (borrow a pattern only, never their words):\n'+sim.join('\n'):'')+'\n\nWrite ONE new post for this category, short enough to be the main text on a graphic. Return only the post text, nothing else. Use ** ** around any picture description if the style calls for one.';
+  const out=await aiText('You are the social media brainstorming partner for Belladonna Nights, a live entertainment business that hosts Music Bingo, Karaoke, Trivia and Sing-Along nights at bars and venues. Dark, witty, glamorous voice with a crow mascot named Rook. Everything is original and in our brand.',user);
+  return out.replace(/^["'\s]+|["'\s]+$/g,'');
+}
+async function aiMakePost(p,opts){
+  opts=opts||{};
+  const c=p.bankCat||(p.bankRef||'').split('|')[0],cats=bankData(),cat=cats[c];
+  if(!cat)throw new Error('This post is not in a Content Bank category');
+  const tpl=(libOv[cat.canvas]||{}).tplImg;if(!tpl)throw new Error('The template for '+cat.name+' has no example picture yet');
+  let text=opts.keepText?(p.imageText||''):'',ref=p.bankRef||'';
+  if(!text&&ref){const h=bankFind(ref);if(h)text=h.item.t;}
+  if(!text){
+    let it=(cat.items||[]).find(x=>!x.used);
+    if(it){text=it.t;it.used=true;ref=c+'|'+it.id;}
+    else{text=await aiIdea(c,cat);const id='a'+Date.now().toString(36);cat.items=[...(cat.items||[]),{id,t:text,used:true}];ref=c+'|'+id;}
+    await saveLib('bank',{cats});
+  }
+  if(!text)throw new Error('No idea came back');
+  const url=await aiImage(text,tpl);
+  let caption=p.caption||'';
+  if(!caption.trim()){try{caption=await aiText(capRules(),'Post type: '+(TYPES[p.type]?TYPES[p.type].l:p.type)+'\nPost title: '+cat.name+'\nPost date: '+p.date+'\nPost image description (the words on the graphic, or what it shows): '+aiPlain(text)+(cat.pnotes?'\nNotes for this kind of post: '+cat.pnotes:''));}catch(e){caption='';}}
+  const title=aiPlain(text).slice(0,70)||p.title;
+  await persist({...p,title,bankRef:ref,bankCat:c,imageText:text,imageUrl:url,caption,appr:'wait',aiMade:true});
+  return true;
+}
+function fillSlots(){
+  const t=todayStr(),end=addDays(t,7);
+  return vposts.filter(p=>!isMile(p)&&!p.posted&&p.date>=t&&p.date<=end&&AUTO_CATS.includes(p.bankCat)&&!pImg(p)).sort(sortFn);
+}
+async function fillWeek(auto){
+  if(fillBusy)return;
+  if(mode!=='cloud'||!user){toast('Sign in first');return;}
+  const L=fillSlots().slice(0,12);
+  if(!L.length){if(!auto)toast('Nothing to create. Every post in the next 7 days already has an image, or is not a category Clio makes.');return;}
+  if(!auto&&!confirm('Create '+L.length+' post'+(L.length>1?'s':'')+' for the next 7 days? Each one uses one AI image (a few cents each) and takes about a minute.'))return;
+  fillBusy=true;let ok=0,err='';
+  for(let i=0;i<L.length;i++){
+    toast('Creating '+(i+1)+' of '+L.length+': '+L[i].title.slice(0,30)+'…');
+    try{await aiMakePost(L[i]);ok++;}catch(e){err=e.message;if(/OPENAI|key|billing|quota|verify|Sign in|Worker address/i.test(e.message))break;}
+  }
+  fillBusy=false;
+  if(auto)await saveLib('settings',{autoFillLast:todayStr()},true);
+  toast(ok?ok+' post'+(ok>1?'s':'')+' ready in Schedule for your approval'+(err?' · stopped: '+err:''):'Could not create: '+err);
+  render();
+}
+function autoFillCheck(){
+  if(autoFillRan||mode!=='cloud'||!user||!gigsLoaded||!postsLoaded||!libLoaded)return;
+  const st=libOv.settings||{};if(!st.autoFill)return;
+  autoFillRan=true;if(st.autoFillLast===todayStr())return;
+  fillWeek(true);
+}
 function invLow(){return Object.entries(invItems()).map(([id,v])=>[id,{...v,count:invN(id,v)}]).filter(([,v])=>(+v.low||0)>0&&(+v.count||0)<=(+v.low||0));}
 function vInventory(){$('view').innerHTML=head('Inventory','Stock of finished posts.')+invHtml();}
 function invHtml(){
@@ -3509,7 +3593,7 @@ function exportBuffer(){
   toast(`Instagram ${ig.length} · Facebook ${fb.length}`+(noCap?` · ${noCap} skipped (no caption)`:'')+(igNoImg?` · ${igNoImg} Instagram posts need an image`:''));
 }
 
-window.imgTextPick=imgTextPick;window.embCopyCur=f=>embCopy(editingId,f);window.embUse=embUse;window.closeEdit=closeEdit;window.saveEdit=saveEdit;window.addSlide=addSlide;window.delPost=delPost;window.encore=encore;window.muse=muse;window.libSaveEdit=libSaveEdit;window.ledRule=ledRule;window.libHide=libHide;window.addTags=addTags;window.setWin=setWin;window.tw=null;Object.defineProperty(window,'tw',{get:()=>tw,set:v=>{tw=v;}});Object.defineProperty(window,'twKey',{get:()=>twKey});window.twPick=twPick;window.twAdd=twAdd;window.twDelTask=twDelTask;window.twMove=twMove;window.twNewSet=twNewSet;window.twDelSet=twDelSet;window.twSave=twSave;window.libUpload=libUpload;window.aiCaption=aiCaption;window.capPrompt=capPrompt;window.openGfx=openGfx;window.gfxPick=gfxPick;window.gfxSaveBg=gfxSaveBg;window.gfxUse=gfxUse;window.uploadImg=uploadImg;window.imgPrev=imgPrev;window.mkOpen=mkOpen;window.mkPickBg=mkPickBg;window.mkFinish=mkFinish;window.mkSaveLayout=mkSaveLayout;window.bufLoad=bufLoad;window.bufSaveCfg=bufSaveCfg;window.bufSend=bufSend;window.brSet=brSet;window.simSet=simSet;window.simPat=simPat;window.brV=brV;window.render=render;window.stockPick=stockPick;window.stockUseNext=stockUseNext;window.stockClear=stockClear;['f-bank','f-type'].forEach(i=>{const e=document.getElementById(i);if(e)e.addEventListener('change',stockForm);});
+window.imgTextPick=imgTextPick;window.embCopyCur=f=>embCopy(editingId,f);window.embUse=embUse;window.closeEdit=closeEdit;window.saveEdit=saveEdit;window.addSlide=addSlide;window.delPost=delPost;window.encore=encore;window.muse=muse;window.libSaveEdit=libSaveEdit;window.ledRule=ledRule;window.libHide=libHide;window.addTags=addTags;window.setWin=setWin;window.tw=null;Object.defineProperty(window,'tw',{get:()=>tw,set:v=>{tw=v;}});Object.defineProperty(window,'twKey',{get:()=>twKey});window.twPick=twPick;window.twAdd=twAdd;window.twDelTask=twDelTask;window.twMove=twMove;window.twNewSet=twNewSet;window.twDelSet=twDelSet;window.twSave=twSave;window.libUpload=libUpload;window.aiCaption=aiCaption;window.capPrompt=capPrompt;window.openGfx=openGfx;window.gfxPick=gfxPick;window.gfxSaveBg=gfxSaveBg;window.gfxUse=gfxUse;window.uploadImg=uploadImg;window.imgPrev=imgPrev;window.autoFillSet=autoFillSet;window.mkOpen=mkOpen;window.mkPickBg=mkPickBg;window.mkFinish=mkFinish;window.mkSaveLayout=mkSaveLayout;window.bufLoad=bufLoad;window.bufSaveCfg=bufSaveCfg;window.bufSend=bufSend;window.bufGo=bufGo;window.brSet=brSet;window.simSet=simSet;window.simPat=simPat;window.brV=brV;window.render=render;window.stockPick=stockPick;window.stockUseNext=stockUseNext;window.stockClear=stockClear;['f-bank','f-type'].forEach(i=>{const e=document.getElementById(i);if(e)e.addEventListener('change',stockForm);});
 window.addEventListener('hashchange',()=>{let h=location.hash.slice(1);if(['library','bank','cadence','inventory'].includes(h)){location.hash='templates';return;}if((TABS.some(t=>t[0]===h)||h==='events')&&h!==tab){editing=false;tab=h;render();}});
 applyTheme(document.documentElement.getAttribute('data-theme')||'dark');
 init();
