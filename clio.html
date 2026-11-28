@@ -644,6 +644,7 @@ async function persist(p){
 async function removePost(id){
   const gone=posts.find(p=>p.id===id);
   if(gone&&gone.genKey)await saveLib('gen',{skip:[...((libOv.gen||{}).skip||[]),gone.genKey]});
+  if(/^(g_|hqfb_|hqcamp_)/.test(id))await saveLib('hide',{ids:[...new Set([...((libOv.hide||{}).ids||[]),id])]},true);
   posts=posts.filter(p=>p.id!==id);
   if(mode==='cloud')await fs.deleteDoc(fs.doc(db,COL_POSTS,id));
   else localStorage.setItem(LS,JSON.stringify(posts));
@@ -1187,7 +1188,7 @@ async function syncBigNights(){
     }
   }
   for(const [id,c] of want){
-    if(posts.some(p=>p.id===id)||c.date<t)continue;
+    if(posts.some(p=>p.id===id)||c.date<t||((libOv.hide||{}).ids||[]).includes(id))continue;
     quietSave({id,date:c.date,time:'',type:'big',title:campTitle(c),platform:TYPES.big.plat,caption:'',imageUrl:'',notes:'HQ campaign: '+(c.theme?c.theme+' ('+monthLong(c.month)+')':monthLong(c.month)),created:false,posted:false,hqGig:id});changed=true;
   }
   /* gigs starred in HQ "Needs a Facebook event": tell her exactly when to create it (set in Calendar / Studio: how many days before the night) */
@@ -1202,6 +1203,7 @@ async function syncBigNights(){
     const nm=g.bigName||((g.kind||'Event')+' at '+g.venue),LD=fbLead(),by=addDays(g.date,-LD),when=by<t?t:by;
     const title='Create Facebook event: '+nm,notes='Create the Facebook event for this night by '+dayName(when)+(by<t?' (already inside '+LD+' days, do it now)':'')+'. The night is '+dayName(g.date)+(g.time?' at '+fmtTime(t24(g.time)):'')+'.';
     const ex=posts.find(p=>p.id===id);
+    if(!ex&&((libOv.hide||{}).ids||[]).includes(id))continue;
     if(ex){if(ex.posted)continue;if(ex.title!==title||ex.date!==when||ex.notes!==notes){quietSave({...ex,title,date:when,notes});changed=true;}continue;}
     quietSave({id,date:when,time:'09:00',type:'cover',title,platform:'FB',caption:'',imageUrl:'',notes,created:false,posted:false,hqFb:true});changed=true;
   }
