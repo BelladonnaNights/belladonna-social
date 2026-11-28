@@ -1586,6 +1586,8 @@ function act(a,arg){
   else if(a==='tsvenues'){tsAdd([...new Set(gigs.filter(isPublicGig).map(g=>g.venue).filter(Boolean))],'venue');}
   else if(a==='bufsync')syncBuffer(false);
   else if(/^iv(new|del|adj|add|make|fold|track)$/.test(a))ivAct(a,arg);
+  else if(a==='crfold'){const o={...((libOv.tplui||{}).crOpen||{})};if(o[arg])delete o[arg];else o[arg]=true;saveLib('tplui',{crOpen:o},true).then(render);}
+  else if(a==='crfill'){const cats=bankData();if(!cats[arg])return;if((cats[arg].imgPrompt||'').trim()&&!confirm('Replace what is in the image prompt box with the main prompt?'))return;cats[arg].imgPrompt=bankPrompt();saveBank(cats);}
   else if(a==='echopull')pullMetrics();
   else if(a==='emsecfold'){saveLib('tplui',{emSec:!((libOv.tplui||{}).emSec)},true).then(render);}
   else if(a==='emrowfold'){const o={...((libOv.tplui||{}).emRows||{})};if(o[arg])delete o[arg];else o[arg]=true;saveLib('tplui',{emRows:o},true).then(render);}
@@ -2371,6 +2373,7 @@ function vBank(){
       <select class="mini" data-bk="${c}" data-f="detail" style="margin-bottom:6px"><option value="week" ${mode==='week'?'selected':''}>Whole week: nights, themes, big night (Weekly / Monthly graphics)</option><option value="night" ${mode==='night'?'selected':''}>One night: game, venue, time, city (Tonight stories)</option><option value="none" ${mode==='none'?'selected':''}>None</option></select>
       ${mode==='night'&&missingCities().length?`<div class="meta" style="color:var(--rose);margin:0 0 6px">No city set for: ${missingCities().map(esc).join(', ')}. Add them under Venue cities at the bottom of this page.</div>`:''}
       <pre style="white-space:pre-wrap;font-family:var(--font);font-size:12px;line-height:1.5;color:var(--text2);background:var(--surface3);border:1px solid var(--border);border-radius:var(--radius);padding:8px 10px;margin:0">${esc(catLive(c)||'(none)')}</pre></div>`:''}</div>
+    ${createBox(c,v)}
     ${pillarSelect(c,v)}
     ${catInvHtml(c)}
     <div class="f"><label>Make now (what you want made this time)</label><textarea id="bkq-${c}" data-bx="${c}|queue" style="min-height:90px" placeholder="Press + next to a saved line below, or type here">${esc(v.queue||'')}</textarea>
@@ -2845,6 +2848,7 @@ function bankCatHtml(c,v){
       <select class="mini" data-bk="${c}" data-f="detail" style="margin-bottom:6px"><option value="week" ${mode==='week'?'selected':''}>Whole week: nights, themes, big night (Weekly / Monthly graphics)</option><option value="night" ${mode==='night'?'selected':''}>One night: game, venue, time, city (Tonight stories)</option><option value="none" ${mode==='none'?'selected':''}>None</option></select>
       ${mode==='night'&&missingCities().length?`<div class="meta" style="color:var(--rose);margin:0 0 6px">No city set for: ${missingCities().map(esc).join(', ')}. Add them under Venue cities at the bottom of this page.</div>`:''}
       <pre style="white-space:pre-wrap;font-family:var(--font);font-size:12px;line-height:1.5;color:var(--text2);background:var(--surface3);border:1px solid var(--border);border-radius:var(--radius);padding:8px 10px;margin:0">${esc(catLive(c)||'(none)')}</pre></div>`:''}</div>
+    ${createBox(c,v)}
     ${pillarSelect(c,v)}
     ${catInvHtml(c)}
     <div class="f"><label>Make now (what you want made this time)</label><textarea id="bkq-${c}" data-bx="${c}|queue" style="min-height:90px" placeholder="Press + next to a saved line below, or type here">${esc(v.queue||'')}</textarea>
@@ -3394,6 +3398,7 @@ function vSchedule(){
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="nick">${esc(dayName(p.date))}</span><span class="nick">${esc(TYPES[p.type]?TYPES[p.type].l:p.type)}</span>${p.platform?`<span class="nick">${esc(p.platform)}</span>`:''}${p.stk?`<span class="nick" title="${esc(p.stk.n)}">File: ${esc(p.stk.n)}</span>`:''}</div>
     <div class="monthh" style="margin:8px 0;border:0;padding:0;font-size:1.5rem">${esc(p.title)}</div>
     ${(p.notes||'').trim()?`<div class="meta" style="margin:0 0 10px;white-space:pre-wrap">${esc(p.notes)}</div>`:''}
+    ${(p.imageText||p.aiMade)?`<div class="f"><label>Words on the image (change them, then press "New image, same words")</label><textarea style="min-height:60px" onchange="schWords('${esc(p.id)}',this.value)">${esc(p.imageText||'')}</textarea></div>`:''}
     <div style="border:1px solid var(--border);border-radius:12px;padding:10px;margin:10px 0"><div style="display:flex;align-items:center;gap:8px"><i class="schd" style="background:${p.posted?'#6fcf8f':(a?a[1]:'var(--text3)')}"></i><span class="lbl" style="margin:0">${p.posted?'Posted':a?(p.appr==='wait'?'Awaiting your approval':p.appr==='ok'?'Approved':'Changes requested'):'Not sent for approval'}</span></div>
       ${p.appr==='chg'&&p.apprNote?`<div class="meta" style="margin:6px 0 0;white-space:pre-wrap">${esc(p.apprNote)}</div>`:''}
       <div class="tools" style="margin:8px 0 0"><button class="btn btn-p" data-act="schappr" data-arg="ok" ${p.appr==='ok'?'disabled':''}>Approve</button><button class="btn btn-g" data-act="schappr" data-arg="chg">Request changes</button>${p.appr?`<button class="btn btn-g" data-act="schappr" data-arg="">Clear</button>`:'<button class="btn btn-g" data-act="schappr" data-arg="wait">Send for approval</button>'}</div></div>
@@ -3416,6 +3421,7 @@ async function schMove(id,date){
   const p=vposts.find(x=>x.id===id);if(!p||!date||p.date===date)return;
   await persist({...p,date});toast('Moved to '+dayName(date));render();
 }
+function schWords(id,v){const p=vposts.find(x=>x.id===id);if(p)persist({...p,imageText:v});}
 function autoFillSet(v){saveLib('settings',{autoFill:!!v},true).then(()=>toast(v?'On. Clio will create the next 7 days when you open it.':'Off'));}
 function schAct(a,arg){
   if(a==='schfill'){fillWeek(false);return;}
@@ -3445,6 +3451,22 @@ function schAct(a,arg){
   v.addEventListener('drop',e=>{const z=e.target.closest&&e.target.closest('[data-sday]');if(!z)return;const id=e.dataTransfer.getData('text/clio-pid');if(!id)return;e.preventDefault();schMove(id,z.dataset.sday);});
 })();
 /* ── CREATE: Clio plans a post, makes the image from your template, writes the caption, and puts it in Schedule waiting for your approval. Uses the Worker's AI routes (OpenAI key lives in the Worker). ── */
+
+function crImgPrompt(cat){return (cat&&(cat.imgPrompt||'').trim())||bankPrompt();}
+function crFullPrompt(cat,text){return crImgPrompt(cat)+'\n\nThe template picture is attached. Keep it exactly the same (artwork, frame, fonts, colors, layout) and change only the words and any pictures as described. The final image will be cropped to 4:5, so keep every border, frame line and word inside the middle of the picture and leave a little room at the very top and bottom.\n\nPOSTS:\n'+text;}
+function createBox(c,v){
+  const cv=v.canvas||'',img=(libOv[cv]||{}).tplImg,e=libList(true).find(x=>x.id===cv),open=!!((libOv.tplui||{}).crOpen||{})[c];
+  const unused=(v.items||[]).filter(x=>!x.used),sample=unused[0]?unused[0].t:'(the words for the post go here)';
+  const auto=AUTO_CATS.includes(c);
+  return `<div class="f" style="border:1px solid var(--border-gold);border-radius:var(--radius);padding:10px"><label style="color:var(--gold2)">How Create makes this post (AI)</label>
+    <div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap"><div>${img?`<img src="${esc(img)}" alt="" data-act="tplview" data-arg="${esc(cv)}" title="Click to see it bigger" style="width:130px;aspect-ratio:4/5;object-fit:cover;border-radius:8px;border:1px solid var(--border2);cursor:pointer;display:block"/>`:'<div class="meta" style="width:130px">No template picture yet.</div>'}<div class="meta" style="margin:4px 0 0;max-width:130px">${esc(e?e.name:'No template')}</div></div>
+    <div style="flex:1;min-width:240px"><div class="meta" style="margin:0 0 6px">${auto?'Create picks the next unused line from this bank ('+unused.length+' left) and asks AI for a new idea when it runs out. It then sends the template picture and the prompt below to the image AI.':'Create does not make this category by itself (it needs real photos or live HQ details). The prompts below are used if you press Create with AI on one of its posts.'}</div>
+    <div class="f"><label>Image prompt for this category (empty = the main template prompt)</label><textarea data-bx="${c}|imgPrompt" style="min-height:120px">${esc(v.imgPrompt||'')}</textarea>
+      <div class="tools" style="margin:6px 0 0"><button class="btn btn-g" type="button" data-act="crfill" data-arg="${c}">Start from the main prompt</button><button class="btn btn-g" type="button" data-act="crfold" data-arg="${c}">${open?'Hide':'See'} exactly what gets sent</button></div>
+      ${open?`<pre style="white-space:pre-wrap;font-family:var(--font);font-size:12px;line-height:1.5;color:var(--text2);background:var(--surface3);border:1px solid var(--border);border-radius:var(--radius);padding:8px 10px;margin:8px 0 0">${esc(crFullPrompt(v,sample))}</pre>`:''}</div>
+    <div class="f"><label>Instructions for new ideas (used when the bank runs out)</label><textarea data-bx="${c}|ideaPrompt" style="min-height:70px">${esc(v.ideaPrompt||'')}</textarea></div>
+    <div class="f"><label>Extra caption instructions for this category</label><textarea data-bx="${c}|capPrompt" style="min-height:70px">${esc(v.capPrompt||'')}</textarea></div></div></div></div>`;
+}
 const AUTO_CATS=['quotes','memes','confess','rookasks','rooksays','debates','vibe','inside','crow'];
 let fillBusy=false,autoFillRan=false;
 async function aiText(system,user){const d=await apiFetch('/ai/text',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({system,user})});return String(d.text||'').trim();}
@@ -3455,8 +3477,8 @@ async function aiCropPortrait(url){
   const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));
   const d=await apiFetch('/upload?tmp=1',{method:'POST',headers:{'Content-Type':'image/jpeg'},body:blob});return d.url;
 }
-async function aiImage(text,tplUrl){
-  const prompt=bankPrompt()+'\n\nThe template picture is attached. Keep it exactly the same (artwork, frame, fonts, colors, layout) and change only the words and any pictures as described. The final image will be cropped to 4:5, so keep every border, frame line and word inside the middle of the picture and leave a little room at the very top and bottom.\n\nPOSTS:\n'+text;
+async function aiImage(text,tplUrl,cat){
+  const prompt=crFullPrompt(cat,text);
   const d=await apiFetch('/ai/image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,templateUrl:tplUrl})});
   return aiCropPortrait(d.url);
 }
@@ -3465,7 +3487,7 @@ async function aiIdea(c,cat){
   const top=posts.filter(x=>!isMile(x)&&x.stats&&engage(x)>0).sort((a,b)=>engage(b)-engage(a)).slice(0,6).map(x=>'- '+x.title+' ('+engage(x)+')');
   const used=(cat.items||[]).slice(-30).map(x=>'- '+x.t);
   const sim=simPatterns().slice(0,8);
-  const user='Category: '+cat.name+(cat.pnotes?'\nNotes for this kind of post: '+cat.pnotes:'')+(cat.examples?'\nExamples of the style:\n'+cat.examples:'')+(used.length?'\nAlready used or saved (do not repeat or lightly reword):\n'+used.join('\n'):'')+(top.length?'\nWhat has worked for us lately:\n'+top.join('\n'):'')+(sim.length?'\nPatterns noticed on similar accounts (borrow a pattern only, never their words):\n'+sim.join('\n'):'')+'\n\nWrite ONE new post for this category, short enough to be the main text on a graphic. Return only the post text, nothing else. Use ** ** around any picture description if the style calls for one.';
+  const user='Category: '+cat.name+(cat.pnotes?'\nNotes for this kind of post: '+cat.pnotes:'')+(cat.examples?'\nExamples of the style:\n'+cat.examples:'')+(used.length?'\nAlready used or saved (do not repeat or lightly reword):\n'+used.join('\n'):'')+(top.length?'\nWhat has worked for us lately:\n'+top.join('\n'):'')+(sim.length?'\nPatterns noticed on similar accounts (borrow a pattern only, never their words):\n'+sim.join('\n'):'')+(cat.ideaPrompt&&cat.ideaPrompt.trim()?'\nExtra instructions for this category: '+cat.ideaPrompt.trim():'')+'\n\nWrite ONE new post for this category, short enough to be the main text on a graphic. Return only the post text, nothing else. Use ** ** around any picture description if the style calls for one.';
   const out=await aiText('You are the social media brainstorming partner for Belladonna Nights, a live entertainment business that hosts Music Bingo, Karaoke, Trivia and Sing-Along nights at bars and venues. Dark, witty, glamorous voice with a crow mascot named Rook. Everything is original and in our brand.',user);
   return out.replace(/^["'\s]+|["'\s]+$/g,'');
 }
@@ -3483,9 +3505,9 @@ async function aiMakePost(p,opts){
     await saveLib('bank',{cats});
   }
   if(!text)throw new Error('No idea came back');
-  const url=await aiImage(text,tpl);
+  const url=await aiImage(text,tpl,cat);
   let caption=p.caption||'';
-  if(!caption.trim()){try{caption=await aiText(capRules(),'Post type: '+(TYPES[p.type]?TYPES[p.type].l:p.type)+'\nPost title: '+cat.name+'\nPost date: '+p.date+'\nPost image description (the words on the graphic, or what it shows): '+aiPlain(text)+(cat.pnotes?'\nNotes for this kind of post: '+cat.pnotes:''));}catch(e){caption='';}}
+  if(!caption.trim()){try{caption=await aiText(capRules()+(cat.capPrompt&&cat.capPrompt.trim()?'\n\nExtra for this kind of post: '+cat.capPrompt.trim():''),'Post type: '+(TYPES[p.type]?TYPES[p.type].l:p.type)+'\nPost title: '+cat.name+'\nPost date: '+p.date+'\nPost image description (the words on the graphic, or what it shows): '+aiPlain(text)+(cat.pnotes?'\nNotes for this kind of post: '+cat.pnotes:''));}catch(e){caption='';}}
   const title=aiPlain(text).slice(0,70)||p.title;
   await persist({...p,title,bankRef:ref,bankCat:c,imageText:text,imageUrl:url,caption,appr:'wait',aiMade:true});
   return true;
@@ -3593,7 +3615,7 @@ function exportBuffer(){
   toast(`Instagram ${ig.length} · Facebook ${fb.length}`+(noCap?` · ${noCap} skipped (no caption)`:'')+(igNoImg?` · ${igNoImg} Instagram posts need an image`:''));
 }
 
-window.imgTextPick=imgTextPick;window.embCopyCur=f=>embCopy(editingId,f);window.embUse=embUse;window.closeEdit=closeEdit;window.saveEdit=saveEdit;window.addSlide=addSlide;window.delPost=delPost;window.encore=encore;window.muse=muse;window.libSaveEdit=libSaveEdit;window.ledRule=ledRule;window.libHide=libHide;window.addTags=addTags;window.setWin=setWin;window.tw=null;Object.defineProperty(window,'tw',{get:()=>tw,set:v=>{tw=v;}});Object.defineProperty(window,'twKey',{get:()=>twKey});window.twPick=twPick;window.twAdd=twAdd;window.twDelTask=twDelTask;window.twMove=twMove;window.twNewSet=twNewSet;window.twDelSet=twDelSet;window.twSave=twSave;window.libUpload=libUpload;window.aiCaption=aiCaption;window.capPrompt=capPrompt;window.openGfx=openGfx;window.gfxPick=gfxPick;window.gfxSaveBg=gfxSaveBg;window.gfxUse=gfxUse;window.uploadImg=uploadImg;window.imgPrev=imgPrev;window.autoFillSet=autoFillSet;window.mkOpen=mkOpen;window.mkPickBg=mkPickBg;window.mkFinish=mkFinish;window.mkSaveLayout=mkSaveLayout;window.bufLoad=bufLoad;window.bufSaveCfg=bufSaveCfg;window.bufSend=bufSend;window.bufGo=bufGo;window.brSet=brSet;window.simSet=simSet;window.simPat=simPat;window.brV=brV;window.render=render;window.stockPick=stockPick;window.stockUseNext=stockUseNext;window.stockClear=stockClear;['f-bank','f-type'].forEach(i=>{const e=document.getElementById(i);if(e)e.addEventListener('change',stockForm);});
+window.imgTextPick=imgTextPick;window.embCopyCur=f=>embCopy(editingId,f);window.embUse=embUse;window.closeEdit=closeEdit;window.saveEdit=saveEdit;window.addSlide=addSlide;window.delPost=delPost;window.encore=encore;window.muse=muse;window.libSaveEdit=libSaveEdit;window.ledRule=ledRule;window.libHide=libHide;window.addTags=addTags;window.setWin=setWin;window.tw=null;Object.defineProperty(window,'tw',{get:()=>tw,set:v=>{tw=v;}});Object.defineProperty(window,'twKey',{get:()=>twKey});window.twPick=twPick;window.twAdd=twAdd;window.twDelTask=twDelTask;window.twMove=twMove;window.twNewSet=twNewSet;window.twDelSet=twDelSet;window.twSave=twSave;window.libUpload=libUpload;window.aiCaption=aiCaption;window.capPrompt=capPrompt;window.openGfx=openGfx;window.gfxPick=gfxPick;window.gfxSaveBg=gfxSaveBg;window.gfxUse=gfxUse;window.uploadImg=uploadImg;window.imgPrev=imgPrev;window.autoFillSet=autoFillSet;window.schWords=schWords;window.mkOpen=mkOpen;window.mkPickBg=mkPickBg;window.mkFinish=mkFinish;window.mkSaveLayout=mkSaveLayout;window.bufLoad=bufLoad;window.bufSaveCfg=bufSaveCfg;window.bufSend=bufSend;window.bufGo=bufGo;window.brSet=brSet;window.simSet=simSet;window.simPat=simPat;window.brV=brV;window.render=render;window.stockPick=stockPick;window.stockUseNext=stockUseNext;window.stockClear=stockClear;['f-bank','f-type'].forEach(i=>{const e=document.getElementById(i);if(e)e.addEventListener('change',stockForm);});
 window.addEventListener('hashchange',()=>{let h=location.hash.slice(1);if(['library','bank','cadence','inventory'].includes(h)){location.hash='templates';return;}if((TABS.some(t=>t[0]===h)||h==='events')&&h!==tab){editing=false;tab=h;render();}});
 applyTheme(document.documentElement.getAttribute('data-theme')||'dark');
 init();
