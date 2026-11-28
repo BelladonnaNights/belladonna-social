@@ -207,6 +207,7 @@ input.qbox:focus{border-color:var(--gold)!important;box-shadow:0 0 0 3px var(--g
 <div class="ov" id="ov" onclick="if(event.target===this)closeEdit()">
   <div class="box">
     <h3 id="mt">Post</h3>
+    <div class="tools" id="f-flowb" style="margin:0 0 10px;display:none"><button class="btn btn-gold" type="button" onclick="pfFromEdit()">Open the guided steps</button></div>
     <div class="f"><label>What it is</label><input type="text" id="f-title"/></div>
     <div style="display:none"><div class="f2">
       <div class="f"><label>Date</label><input type="date" id="f-date"/></div>
@@ -250,6 +251,9 @@ input.qbox:focus{border-color:var(--gold)!important;box-shadow:0 0 0 3px var(--g
     </div>
   </div>
 </div>
+<div class="ov" id="pf"><div class="box" id="pf-box" style="max-width:640px"></div></div>
+<div class="ov" id="pfp" style="z-index:120"><div class="box" id="pfp-box" style="max-width:560px"></div></div>
+<div class="ov" id="pfw" style="z-index:110"><div class="box" id="pfw-box" style="max-width:560px"></div></div>
 <div class="toast" id="toast"></div>
 
 <script type="module">
@@ -1591,7 +1595,8 @@ function act(a,arg){
   else if(a==='echopull')pullMetrics();
   else if(a==='emsecfold'){saveLib('tplui',{emSec:!((libOv.tplui||{}).emSec)},true).then(render);}
   else if(a==='emrowfold'){const o={...((libOv.tplui||{}).emRows||{})};if(o[arg])delete o[arg];else o[arg]=true;saveLib('tplui',{emRows:o},true).then(render);}
-  else if(/^sch(sel|nav|first|move|copy|edit|mk|buf|appr|fill|create|regen)$/.test(a))schAct(a,arg);
+  else if(/^sch(sel|nav|first|move|copy|edit|mk|buf|appr|fill|create|regen|week|flow)$/.test(a))schAct(a,arg);
+  else if(/^pf/.test(a))pfAct(a,arg);
   else if(/^stk(del|back|fold|attach)$/.test(a))stkAct(a,arg);
   else if(/^br(fold|copy|split|del|add)$/.test(a))brAct(a,arg);
   else if(/^sim(fold|new|del|padd|pdel)$/.test(a))simAct(a,arg);
@@ -1652,6 +1657,7 @@ function openEdit(id,presetDate){
   fillForm(p);emberBox(id);
   $('f-del').style.display=id?'':'none';
   $('f-enc').style.display=id?'':'none';
+  $('f-flowb').style.display=id?'':'none';
   $('ov').classList.add('show');
 }
 function closeEdit(){$('ov').classList.remove('show');}
@@ -3398,21 +3404,17 @@ function vSchedule(){
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="nick">${esc(dayName(p.date))}</span><span class="nick">${esc(TYPES[p.type]?TYPES[p.type].l:p.type)}</span>${p.platform?`<span class="nick">${esc(p.platform)}</span>`:''}${p.stk?`<span class="nick" title="${esc(p.stk.n)}">File: ${esc(p.stk.n)}</span>`:''}</div>
     <div class="monthh" style="margin:8px 0;border:0;padding:0;font-size:1.5rem">${esc(p.title)}</div>
     ${(p.notes||'').trim()?`<div class="meta" style="margin:0 0 10px;white-space:pre-wrap">${esc(p.notes)}</div>`:''}
-    ${(p.imageText||p.aiMade)?`<div class="f"><label>Words on the image (change them, then press "New image, same words")</label><textarea style="min-height:60px" onchange="schWords('${esc(p.id)}',this.value)">${esc(p.imageText||'')}</textarea></div>`:''}
-    <div style="border:1px solid var(--border);border-radius:12px;padding:10px;margin:10px 0"><div style="display:flex;align-items:center;gap:8px"><i class="schd" style="background:${p.posted?'#6fcf8f':(a?a[1]:'var(--text3)')}"></i><span class="lbl" style="margin:0">${p.posted?'Posted':a?(p.appr==='wait'?'Awaiting your approval':p.appr==='ok'?'Approved':'Changes requested'):'Not sent for approval'}</span></div>
-      ${p.appr==='chg'&&p.apprNote?`<div class="meta" style="margin:6px 0 0;white-space:pre-wrap">${esc(p.apprNote)}</div>`:''}
-      <div class="tools" style="margin:8px 0 0"><button class="btn btn-p" data-act="schappr" data-arg="ok" ${p.appr==='ok'?'disabled':''}>Approve</button><button class="btn btn-g" data-act="schappr" data-arg="chg">Request changes</button>${p.appr?`<button class="btn btn-g" data-act="schappr" data-arg="">Clear</button>`:'<button class="btn btn-g" data-act="schappr" data-arg="wait">Send for approval</button>'}</div></div>
-    <div style="border:1px solid var(--border);border-radius:12px;padding:10px;margin:10px 0;background:var(--surface2)"><div style="white-space:pre-wrap;font-size:14px;line-height:1.55">${(p.caption||'').trim()?esc(p.caption):'<span class="meta">No caption yet.</span>'}</div>${(p.hashtags||'').trim()?`<div class="meta" style="margin:6px 0 0;word-break:break-word">${esc(p.hashtags)}</div>`:''}
-      <div class="tools" style="margin:8px 0 0"><button class="btn btn-g" data-act="schedit" data-arg="${esc(p.id)}">Edit caption</button><button class="btn btn-p" data-act="schcopy">Copy caption</button></div></div>
-    <div class="bar" style="margin:10px 0"><span class="lbl" style="margin:0">Day</span><input type="date" id="sch-day" value="${esc(p.date)}" style="width:auto"/><button class="btn btn-g" data-act="schmove">Move</button></div>
-    <div class="tools" style="margin:0"><button class="btn btn-gold" data-act="schcreate">${pImg(p)?'Create a new version':'Create with AI'}</button>${p.aiMade&&pImg(p)?'<button class="btn btn-g" data-act="schregen">New image, same words</button>':''}<button class="btn btn-g" data-act="schmk">Make image</button><button class="btn btn-gold" data-act="schbuf">Send to Buffer</button><button class="btn btn-g" data-act="schedit" data-arg="${esc(p.id)}">Open full post</button></div></div>`;
+    <div style="border:1px solid var(--border);border-radius:12px;padding:10px;margin:10px 0"><div style="display:flex;align-items:center;gap:8px"><i class="schd" style="background:${pfStatus(p)[1]}"></i><span class="lbl" style="margin:0">${esc(pfStatus(p)[0])}</span></div></div>
+    <div style="border:1px solid var(--border);border-radius:12px;padding:10px;margin:10px 0;background:var(--surface2)"><div style="white-space:pre-wrap;font-size:14px;line-height:1.55">${(p.caption||'').trim()?esc(p.caption):'<span class="meta">No caption yet.</span>'}</div>${(p.hashtags||'').trim()?`<div class="meta" style="margin:6px 0 0;word-break:break-word">${esc(p.hashtags)}</div>`:''}</div>
+    <div class="tools" style="margin:0 0 10px"><button class="btn btn-p" data-act="schflow" data-arg="${esc(p.id)}">Work on this post</button><button class="btn btn-g" data-act="schedit" data-arg="${esc(p.id)}">Full editor</button></div>
+    <div class="bar" style="margin:10px 0 0"><span class="lbl" style="margin:0">Day</span><input type="date" id="sch-day" value="${esc(p.date)}" style="width:auto"/><button class="btn btn-g" data-act="schmove">Move</button></div></div>`;
   }
   /* right */
   const up=list.filter(x=>!x.posted&&x.date>=t);
   const todo=[['cap','Need a caption',up.filter(x=>!(x.caption||'').trim()).length],['img','Need an image',up.filter(x=>!pImg(x)).length],['wait','Waiting for your approval',list.filter(x=>x.appr==='wait'&&!x.posted).length],['chg','Changes requested',list.filter(x=>x.appr==='chg'&&!x.posted).length],['ok','Approved, ready to send',up.filter(x=>x.appr==='ok'&&!(x.bids||[]).length).length]];
   const right=`<div class="schp" style="margin-bottom:12px"><div class="lbl" style="margin:0 0 8px">Month</div><div class="mnav" style="margin:0"><button class="btn btn-g" data-act="mprev">‹</button><div class="mt" style="font-size:1rem">${esc(monthTitle)}</div><button class="btn btn-g" data-act="mnext">›</button></div><div class="tools" style="margin:8px 0 0"><button class="btn btn-g" data-act="mtoday">Today</button><button class="btn btn-gold" data-act="newday" data-arg="${t}">+ Add a post</button></div></div>
    <div class="schp"><div class="lbl" style="margin:0 0 8px">To do this month</div>${todo.map(x=>`<div class="schi" data-act="schfirst" data-arg="${x[0]}" style="${x[2]?'':'opacity:.55'}"><div style="flex:1">${esc(x[1])}</div><b>${x[2]}</b></div>`).join('')}</div>`;
-  $('view').innerHTML=`<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:200px">${head('Schedule','Your posts at a glance. Drag a post to another day to move it.')}</div> <button class="btn btn-p" data-act="schfill">${fillBusy?'Creating…':'Create next week'}</button><button class="btn btn-gold" data-act="newday" data-arg="${t}">+ Add a post</button></div>
+  $('view').innerHTML=`<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:200px">${head('Schedule','Your posts at a glance. Drag a post to another day to move it.')}</div> <button class="btn btn-p" data-act="schweek">Create a week of posts</button><button class="btn btn-gold" data-act="newday" data-arg="${t}">+ Add a post</button></div>
    <div class="meta" style="margin:-6px 0 12px"><label><input type="checkbox" ${((libOv.settings||{}).autoFill)?'checked':''} onchange="autoFillSet(this.checked)"/> Create the next 7 days by itself when I open Clio (${fillSlots().length} post${fillSlots().length===1?'':'s'} waiting to be made)</label></div>
    <div class="sch2" style="margin-bottom:18px">${cal}${igBox}</div>
    <div class="sch3"><div><div class="lbl" style="margin:0 0 4px">${esc(monthTitle)} · ${list.length} posts</div>${left}</div>${mid}<div>${right}</div></div>`;
@@ -3425,8 +3427,10 @@ function schWords(id,v){const p=vposts.find(x=>x.id===id);if(p)persist({...p,ima
 function autoFillSet(v){saveLib('settings',{autoFill:!!v},true).then(()=>toast(v?'On. Clio will create the next 7 days when you open it.':'Off'));}
 function schAct(a,arg){
   if(a==='schfill'){fillWeek(false);return;}
+  if(a==='schweek'){pfWStart=todayStr();pfwRender();$('pfw').classList.add('show');return;}
+  if(a==='schflow'){pfOpen(arg);return;}
   const p=vposts.find(x=>x.id===schSel);
-  if(a==='schsel'){schSel=arg;render();return;}
+  if(a==='schsel'){schSel=arg;render();pfOpen(arg);return;}
   if(a==='schnav'){const L=vposts.filter(x=>!SCH_OUT(x)&&x.date.startsWith(calMonth)).sort(sortFn),i=L.findIndex(x=>x.id===schSel)+(+arg);if(L[i]){schSel=L[i].id;render();}return;}
   if(a==='schfirst'){const t=todayStr(),L=vposts.filter(x=>!SCH_OUT(x)&&x.date.startsWith(calMonth)).sort(sortFn),up=L.filter(x=>!x.posted&&x.date>=t);
     const f={cap:()=>up.find(x=>!(x.caption||'').trim()),img:()=>up.find(x=>!pImg(x)),wait:()=>L.find(x=>x.appr==='wait'&&!x.posted),chg:()=>L.find(x=>x.appr==='chg'&&!x.posted),ok:()=>up.find(x=>x.appr==='ok'&&!(x.bids||[]).length)}[arg];
@@ -3453,7 +3457,7 @@ function schAct(a,arg){
 /* ── CREATE: Clio plans a post, makes the image from your template, writes the caption, and puts it in Schedule waiting for your approval. Uses the Worker's AI routes (OpenAI key lives in the Worker). ── */
 
 function crImgPrompt(cat){return (cat&&(cat.imgPrompt||'').trim())||bankPrompt();}
-function crFullPrompt(cat,text){return crImgPrompt(cat)+'\n\nThe template picture is attached. Keep it exactly the same (artwork, frame, fonts, colors, layout) and change only the words and any pictures as described. The final image will be cropped to 4:5, so keep every border, frame line and word inside the middle of the picture and leave a little room at the very top and bottom.\n\nPOSTS:\n'+text;}
+function crFullPrompt(cat,text,extra){return crImgPrompt(cat)+(extra&&extra.trim()?'\n\nExtra for this one post: '+extra.trim():'')+'\n\nThe template picture is attached. Keep it exactly the same (artwork, frame, fonts, colors, layout) and change only the words and any pictures as described. The final image will be cropped to 4:5, so keep every border, frame line and word inside the middle of the picture and leave a little room at the very top and bottom.\n\nPOSTS:\n'+text;}
 function createBox(c,v){
   const cv=v.canvas||'',img=(libOv[cv]||{}).tplImg,e=libList(true).find(x=>x.id===cv),open=!!((libOv.tplui||{}).crOpen||{})[c];
   const unused=(v.items||[]).filter(x=>!x.used),sample=unused[0]?unused[0].t:'(the words for the post go here)';
@@ -3477,8 +3481,8 @@ async function aiCropPortrait(url){
   const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));
   const d=await apiFetch('/upload?tmp=1',{method:'POST',headers:{'Content-Type':'image/jpeg'},body:blob});return d.url;
 }
-async function aiImage(text,tplUrl,cat){
-  const prompt=crFullPrompt(cat,text);
+async function aiImage(text,tplUrl,cat,extra){
+  const prompt=crFullPrompt(cat,text,extra);
   const d=await apiFetch('/ai/image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,templateUrl:tplUrl})});
   return aiCropPortrait(d.url);
 }
@@ -3491,10 +3495,10 @@ async function aiIdea(c,cat){
   const out=await aiText('You are the social media brainstorming partner for Belladonna Nights, a live entertainment business that hosts Music Bingo, Karaoke, Trivia and Sing-Along nights at bars and venues. Dark, witty, glamorous voice with a crow mascot named Rook. Everything is original and in our brand.',user);
   return out.replace(/^["'\s]+|["'\s]+$/g,'');
 }
-async function aiMakePost(p,opts){
+async function aiMakeImage(p,opts){
   opts=opts||{};
-  const c=p.bankCat||(p.bankRef||'').split('|')[0],cats=bankData(),cat=cats[c];
-  if(!cat)throw new Error('This post is not in a Content Bank category');
+  const c=pfCatId(p),cats=bankData(),cat=cats[c];
+  if(!cat)throw new Error('Pick a Content Bank category first');
   const tpl=(libOv[cat.canvas]||{}).tplImg;if(!tpl)throw new Error('The template for '+cat.name+' has no example picture yet');
   let text=opts.keepText?(p.imageText||''):'',ref=p.bankRef||'';
   if(!text&&ref){const h=bankFind(ref);if(h)text=h.item.t;}
@@ -3505,23 +3509,36 @@ async function aiMakePost(p,opts){
     await saveLib('bank',{cats});
   }
   if(!text)throw new Error('No idea came back');
-  const url=await aiImage(text,tpl,cat);
-  let caption=p.caption||'';
-  if(!caption.trim()){try{caption=await aiText(capRules()+(cat.capPrompt&&cat.capPrompt.trim()?'\n\nExtra for this kind of post: '+cat.capPrompt.trim():''),'Post type: '+(TYPES[p.type]?TYPES[p.type].l:p.type)+'\nPost title: '+cat.name+'\nPost date: '+p.date+'\nPost image description (the words on the graphic, or what it shows): '+aiPlain(text)+(cat.pnotes?'\nNotes for this kind of post: '+cat.pnotes:''));}catch(e){caption='';}}
-  const title=aiPlain(text).slice(0,70)||p.title;
-  await persist({...p,title,bankRef:ref,bankCat:c,imageText:text,imageUrl:url,caption,appr:'wait',aiMade:true});
+  const url=await aiImage(text,tpl,cat,p.imgExtra);
+  const np={...p,title:aiPlain(text).slice(0,70)||p.title,bankRef:ref,bankCat:c,imageText:text,imageUrl:url,stk:null,imgOk:false,appr:'wait',aiMade:true};
+  await persist(np);
+  return np;
+}
+async function aiCapOpts(p){
+  const cat=pfCatOf(p)||{},text=pfWordsOf(p)||p.title;
+  const raw=await aiText(capRules()+(cat.capPrompt&&cat.capPrompt.trim()?'\n\nExtra for this kind of post: '+cat.capPrompt.trim():'')+'\n\nWrite 4 different caption options for this post. Each one is complete and ready to post. Put a line containing only ---OPTION--- between the options. Return nothing except the options.','Post type: '+(TYPES[p.type]?TYPES[p.type].l:p.type)+'\nPost title: '+(cat.name||p.title)+'\nPost date: '+p.date+'\nWhat is on the image (the words on the graphic, or what it shows): '+aiPlain(text)+(cat.pnotes?'\nNotes for this kind of post: '+cat.pnotes:''));
+  const o=capSplit(raw).slice(0,6).map(capTags).filter(x=>x.t);
+  if(!o.length)throw new Error('No captions came back');
+  return o;
+}
+async function aiMakePost(p,opts){
+  const np=await aiMakeImage(p,opts);
+  if(!(np.caption||'').trim()){
+    try{const o=await aiCapOpts(np),q=posts.find(x=>x.id===np.id)||np;
+      await persist({...q,capOpts:o.map(x=>({t:x.t,tags:x.tags})),caption:o[0].t,hashtags:(q.hashtags||'').trim()||o[0].tags||''});}catch(e){}
+  }
   return true;
 }
-function fillSlots(){
-  const t=todayStr(),end=addDays(t,7);
-  return vposts.filter(p=>!isMile(p)&&!p.posted&&p.date>=t&&p.date<=end&&AUTO_CATS.includes(p.bankCat)&&!pImg(p)).sort(sortFn);
+function fillSlots(start){
+  const t=todayStr(),s0=start||t,end=addDays(s0,6);
+  return vposts.filter(p=>!isMile(p)&&!p.posted&&p.date>=t&&p.date>=s0&&p.date<=end&&AUTO_CATS.includes(pfCatId(p))&&!pImg(p)).sort(sortFn);
 }
-async function fillWeek(auto){
+async function fillWeek(auto,start,noConfirm){
   if(fillBusy)return;
   if(mode!=='cloud'||!user){toast('Sign in first');return;}
-  const L=fillSlots().slice(0,12);
+  const L=fillSlots(start).slice(0,12);
   if(!L.length){if(!auto)toast('Nothing to create. Every post in the next 7 days already has an image, or is not a category Clio makes.');return;}
-  if(!auto&&!confirm('Create '+L.length+' post'+(L.length>1?'s':'')+' for the next 7 days? Each one uses one AI image (a few cents each) and takes about a minute.'))return;
+  if(!auto&&!noConfirm&&!confirm('Create '+L.length+' post'+(L.length>1?'s':'')+' for the next 7 days? Each one uses one AI image (a few cents each) and takes about a minute.'))return;
   fillBusy=true;let ok=0,err='';
   for(let i=0;i<L.length;i++){
     toast('Creating '+(i+1)+' of '+L.length+': '+L[i].title.slice(0,30)+'…');
@@ -3530,7 +3547,7 @@ async function fillWeek(auto){
   fillBusy=false;
   if(auto)await saveLib('settings',{autoFillLast:todayStr()},true);
   toast(ok?ok+' post'+(ok>1?'s':'')+' ready in Schedule for your approval'+(err?' · stopped: '+err:''):'Could not create: '+err);
-  render();
+  render();if($('pfw').classList.contains('show'))pfwRender();
 }
 function autoFillCheck(){
   if(autoFillRan||mode!=='cloud'||!user||!gigsLoaded||!postsLoaded||!libLoaded)return;
@@ -3538,6 +3555,222 @@ function autoFillCheck(){
   autoFillRan=true;if(st.autoFillLast===todayStr())return;
   fillWeek(true);
 }
+/* ── POST FLOW: one pop-up for a post. 1 Prompt, 2 Image, 3 Caption, 4 Buffer. Everything saves to Firebase as you go. ── */
+let pfId=null,pfStep=1,pfBusy='',pfErr='',pfWStart=null;
+const pfP=()=>vposts.find(x=>x.id===pfId);
+function pfCatId(p){return p.bankCat||(p.bankRef||'').split('|')[0]||'';}
+function pfCatOf(p){return bankData()[pfCatId(p)]||null;}
+function pfWordsOf(p){let t=(p.imageText||'').trim();if(!t&&p.bankRef){const h=bankFind(p.bankRef);if(h)t=h.item.t;}return t;}
+function capSplit(s){return String(s||'').split(/\s*-{2,}\s*OPTION\s*-{2,}\s*/i).map(x=>x.trim()).filter(Boolean);}
+function capTags(t){const L=String(t).trim().split('\n'),tags=[];while(L.length&&/^\s*(#\S+\s*)+$/.test(L[L.length-1]))tags.unshift(L.pop().trim());return{t:L.join('\n').trim(),tags:tags.join(' ')};}
+function pfOpts(p){
+  const out=[],c=emFor(p.id);
+  if(c){capSplit(c.caption).forEach(t=>out.push({src:'Sabine',t,tags:c.hashtags||''}));if(c.alt)capSplit(c.alt).forEach(t=>out.push({src:'Sabine',t,tags:c.hashtags||''}));}
+  (p.capOpts||[]).forEach(o=>out.push({src:'AI',t:o.t,tags:o.tags||''}));
+  return out;
+}
+function pfStatus(p){
+  if((p.bids||[]).length||p.buf)return['In Buffer','#6fcf8f'];
+  if(p.posted)return['Posted','#6fcf8f'];
+  if(!pImg(p))return['Needs an image','var(--text3)'];
+  if(!p.imgOk)return['Image waiting for your OK','#e8c46a'];
+  if(!(p.caption||'').trim())return['Needs a caption','#e8c46a'];
+  return['Ready for Buffer','#6fcf8f'];
+}
+function pfOpen(id){
+  const p=vposts.find(x=>x.id===id);if(!p)return;
+  pfId=id;pfErr='';pfBusy='';
+  pfStep=!pImg(p)?1:!p.imgOk?2:!(p.caption||'').trim()?3:4;
+  $('pf').classList.add('show');pfRender();
+}
+function pfClose(){$('pf').classList.remove('show');$('pfp').classList.remove('show');pfId=null;render();}
+function pfFromEdit(){const id=editingId;if(!id)return;closeEdit();pfOpen(id);}
+function pfSet(k,v){const p=pfP();if(!p)return;return persist({...p,[k]:v});}
+async function pfCatSet(v){const p=pfP();if(!p)return;await persist({...p,bankCat:v,bankRef:'',imageText:''});pfRender();}
+async function pfCapEdit(k,v){await pfSet(k,v);pfRender();}
+function pfSteps(p){
+  const done=[!!pImg(p)&&!!(p.imageText||p.aiMade||p.stk||p.imageUrl),!!p.imgOk,!!(p.caption||'').trim(),!!((p.bids||[]).length||p.buf)];
+  const names=['Prompt','Image','Caption','Buffer'];
+  return `<div class="bar" style="margin:0 0 12px;gap:6px">${names.map((n,i)=>`<button class="btn ${pfStep===i+1?'btn-p':'btn-g'}" data-act="pfstep" data-arg="${i+1}" style="padding:6px 12px">${done[i]&&pfStep!==i+1?'✓ ':(i+1)+'. '}${n}</button>`).join('')}</div>`;
+}
+function pfBody1(p){
+  const cats=Object.entries(bankData()),cat=pfCatOf(p),tpl=cat&&(libOv[cat.canvas]||{}).tplImg,e=cat&&libList(true).find(x=>x.id===cat.canvas),unused=cat?(cat.items||[]).filter(x=>!x.used).length:0;
+  const words=pfWordsOf(p);
+  return `<div class="f"><label>Make it with</label><select onchange="pfCatSet(this.value)"><option value="">Pick a Content Bank category</option>${cats.map(([c,v])=>`<option value="${esc(c)}" ${pfCatId(p)===c?'selected':''}>${esc(v.name)}</option>`).join('')}</select></div>
+  ${cat?`<div style="display:flex;gap:12px;align-items:center;margin:0 0 12px">${tpl?`<img src="${esc(tpl)}" alt="" data-act="tplview" data-arg="${esc(cat.canvas)}" title="Click to see it bigger" style="width:72px;aspect-ratio:4/5;object-fit:cover;border-radius:8px;border:1px solid var(--border2);cursor:pointer"/>`:''}<div><b style="font-weight:600">${esc(e?e.name:'No template')}</b><div class="meta" style="margin:2px 0 0">${tpl?'The AI starts from this picture.':'This template has no example picture yet. Add one under Templates.'} ${unused} unused idea${unused===1?'':'s'} in ${esc(cat.name)}.</div></div></div>`:''}
+  <div class="f"><label>Words on the image</label><textarea id="pf-words" style="min-height:90px" onchange="pfCapEdit('imageText',this.value)">${esc(words)}</textarea><div class="meta" style="margin:4px 0 0">Leave it empty and Clio uses the next unused idea from the bank, or thinks up a new one.</div></div>
+  ${pfErr?`<div class="banner err" style="margin:0 0 10px">${esc(pfErr)}</div>`:''}
+  <div class="tools" style="margin:0"><button class="btn btn-g" data-act="pfprompt">See the prompt</button>${words?'<button class="btn btn-g" data-act="pfnewidea">Use a different idea</button>':''}<button class="btn btn-p" data-act="pfmake" ${cat&&tpl&&!pfBusy?'':'disabled style="opacity:.4"'}>${pImg(p)?'Make a new image':'Make the image'}</button>${pImg(p)?'<button class="btn btn-g" data-act="pfstep" data-arg="2">Next: image →</button>':''}</div>`;
+}
+function pfBody2(p){
+  const u=pImg(p);
+  if(pfBusy==='img')return `<div class="empty" style="padding:2rem 0">Making the image. This takes about a minute…</div>`;
+  const st=invMatch({bankRef:p.bankRef||'',type:p.type}),n=st?stockOf(st[0]).ready.length:0;
+  return `${u?`<div style="max-width:300px;aspect-ratio:4/5;border-radius:14px;overflow:hidden;border:1px solid var(--border2);margin:0 0 12px"><img src="${esc(u)}" alt="" style="width:100%;height:100%;object-fit:cover"/></div>`:'<div class="empty">No image yet. Go back to step 1 and press Make the image.</div>'}
+  ${p.imgOk?'<div class="meta" style="margin:0 0 8px;color:#6fcf8f">You approved this image.</div>':''}
+  <div class="tools" style="margin:0 0 10px"><button class="btn btn-p" data-act="pfapprove" ${u?'':'disabled style="opacity:.4"'}>${p.imgOk?'Next: caption →':'Approve this image'}</button><button class="btn btn-g" data-act="pfmake">Make a new one</button><button class="btn btn-g" data-act="pfstep" data-arg="1">Change the prompt</button></div>
+  <details><summary class="meta" style="cursor:pointer">Other ways to get an image</summary><div class="tools" style="margin:8px 0 0"><button class="btn btn-g" data-act="pfstock" ${n?'':'disabled style="opacity:.4"'}>Use next ready image${st?' ('+n+')':''}</button><button class="btn btn-g" data-act="pfupload">Upload my own image</button><input type="file" id="pf-up" accept="image/*" style="display:none" onchange="pfFile(this)"/></div></details>`;
+}
+function pfBody3(p){
+  const L=pfOpts(p),c=emFor(p.id);
+  if(pfBusy==='cap')return `<div class="empty" style="padding:2rem 0">Writing caption options…</div>`;
+  return `<div class="meta" style="margin:0 0 8px">Pick one. The button puts it in the caption (with its hashtags) and copies it.</div>
+  ${L.length?L.map((o,i)=>{const on=(p.caption||'').trim()===o.t;return `<div style="border:1px solid ${on?'var(--gold)':'var(--border)'};border-radius:12px;padding:10px;margin:0 0 8px;background:var(--surface2)"><div class="meta" style="margin:0 0 4px;color:${o.src==='Sabine'?'#4fa3e0':'var(--gold2)'}">${o.src==='Sabine'?'Sabine':'AI'} · option ${i+1}</div><div style="white-space:pre-wrap;font-size:14px;line-height:1.55">${esc(o.t)}</div><div class="tools" style="margin:8px 0 0"><button class="btn ${on?'btn-g':'btn-p'}" data-act="pfuse" data-arg="${i}">${on?'✓ In the caption':'Use this one'}</button></div></div>`;}).join(''):'<div class="empty" style="padding:1rem 0">No options yet.</div>'}
+  ${c&&c.note?`<div class="meta" style="margin:0 0 8px">Note from Sabine: ${esc(c.note)}</div>`:''}
+  <div class="tools" style="margin:0 0 12px"><button class="btn btn-g" data-act="pfwrite">${L.some(o=>o.src==='AI')?'Write more options with AI':'Write options with AI'}</button></div>
+  <div class="f"><label>Caption for this post</label><textarea style="min-height:110px" onchange="pfCapEdit('caption',this.value)">${esc(p.caption||'')}</textarea></div>
+  <div class="f"><label>Hashtags (Instagram only)</label><textarea style="min-height:50px" onchange="pfCapEdit('hashtags',this.value)">${esc(p.hashtags||'')}</textarea></div>
+  <div class="tools" style="margin:0"><button class="btn btn-p" data-act="pfstep" data-arg="4" ${(p.caption||'').trim()?'':'disabled style="opacity:.4"'}>Next: Buffer →</button></div>`;
+}
+function pfBody4(p){
+  const c=bufCfg(),u=pImg(p),sent=p.buf||(p.bids||[]).length;
+  const sel=(id,svc,cur)=>`<select class="mini" id="${id}"><option value="">None</option>${(bufChans||[]).filter(x=>String(x.service||'').toLowerCase()===svc).map(x=>`<option value="${esc(x.id)}|${esc(x.name)}" ${cur===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`;
+  const chans=bufChans?`<div class="bar" style="margin:0 0 10px"><span class="meta" style="margin:0">Instagram</span>${sel('pf-ig','instagram',c.ig)}<span class="meta" style="margin:0">Facebook</span>${sel('pf-fb','facebook',c.fb)}<button class="btn btn-p" data-act="pfsavechans">Save channels</button></div>`:(c.ig||c.fb)?`<div class="meta" style="margin:0 0 10px">Instagram: ${esc(c.igName||'not set')} · Facebook: ${esc(c.fbName||'not set')} <a href="#" data-act="pfchans" style="color:var(--gold2)">change</a></div>`:`<div class="tools" style="margin:0 0 10px"><button class="btn btn-g" data-act="pfchans">Connect my Buffer channels</button></div>`;
+  return `<div style="display:flex;gap:12px;align-items:flex-start;margin:0 0 12px">${u?`<img src="${esc(u)}" alt="" style="width:96px;aspect-ratio:4/5;object-fit:cover;border-radius:10px;border:1px solid var(--border2)"/>`:''}<div style="flex:1;min-width:0"><div style="white-space:pre-wrap;font-size:14px;line-height:1.5">${esc(p.caption||'')||'<span class="meta">No caption yet.</span>'}</div>${(p.hashtags||'').trim()?`<div class="meta" style="margin:6px 0 0;word-break:break-word">${esc(p.hashtags)}</div>`:''}</div></div>
+  ${sent?`<div class="meta" style="margin:0 0 10px;color:#6fcf8f">${p.buf?'Sent to Buffer '+esc(new Date(p.buf.at).toLocaleString())+'. ':''}It is in your Buffer queue.</div>`:''}
+  <div class="f2"><div class="f"><label>Day</label><input type="date" id="pf-date" value="${esc(p.date)}"/></div><div class="f"><label>Time</label><input type="time" id="pf-time" value="${esc(p.time||'12:00')}"/></div></div>
+  <div class="f"><label>Where</label><input type="text" id="pf-plat" value="${esc(p.platform||'IG + FB')}"/></div>
+  ${chans}
+  ${/\/img\/tmp\//.test(p.imageUrl||'')?'':'<div class="meta" style="margin:0 0 8px">This image is not stored online, so you will pick the file from your computer when you press the button.</div>'}
+  <div class="tools" style="margin:0"><button class="btn btn-p" data-act="pfsend" ${(c.ig||c.fb)&&!pfBusy?'':'disabled style="opacity:.4"'}>${pfBusy==='send'?'Sending…':sent?'Schedule again to Buffer':'Schedule to Buffer'}</button><button class="btn btn-g" data-act="pfstep" data-arg="3">← Caption</button><input type="file" id="pf-file" accept="image/*" style="display:none" onchange="pfSend(this)"/></div>`;
+}
+function pfRender(){
+  const p=pfP(),box=$('pf-box');if(!p||!box)return;
+  const dt=new Date(p.date+'T12:00:00'),s=pfStatus(p);
+  box.innerHTML=`<div style="display:flex;align-items:flex-start;gap:10px;margin:0 0 6px"><div style="flex:1;min-width:0"><div class="meta" style="margin:0;letter-spacing:.12em">${esc(dt.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}).toUpperCase())} · ${esc(TYPES[p.type]?TYPES[p.type].l:p.type)}</div><div class="monthh" style="margin:2px 0 0;border:0;padding:0;font-size:1.3rem">${esc(p.title)}</div><div class="meta" style="margin:4px 0 0"><i class="schd" style="background:${s[1]};display:inline-block;margin-right:6px"></i>${esc(s[0])}</div></div><button class="btn btn-g" data-act="pfclose">Close</button></div>
+  ${pfSteps(p)}${[pfBody1,pfBody2,pfBody3,pfBody4][pfStep-1](p)}
+  <div class="meta" style="margin:14px 0 0;display:flex;gap:12px;flex-wrap:wrap"><a href="#" data-act="pffull" style="color:var(--text3)">Full editor</a><a href="#" data-act="pfdel" style="color:var(--text3)">Delete this post</a></div>`;
+}
+/* The prompt, in its own small pop-up */
+function pfpRender(){
+  const p=pfP(),box=$('pfp-box');if(!p||!box)return;
+  const cat=pfCatOf(p);if(!cat){box.innerHTML='<div class="empty">Pick a category first.</div><div class="acts"><div class="sp"></div><button class="btn btn-g" data-act="pfpclose">Close</button></div>';return;}
+  const tpl=(libOv[cat.canvas]||{}).tplImg,words=pfWordsOf(p)||'(the words for the post go here)';
+  box.innerHTML=`<h3 style="margin:0 0 8px">What the image AI is told</h3>
+  <div style="display:flex;gap:12px;align-items:flex-start;margin:0 0 10px">${tpl?`<img src="${esc(tpl)}" alt="" style="width:80px;aspect-ratio:4/5;object-fit:cover;border-radius:8px;border:1px solid var(--border2)"/>`:''}<div class="meta" style="margin:0;flex:1">This template picture is sent along with the prompt below.</div></div>
+  <div class="f"><label>Prompt for ${esc(cat.name)} (applies to every post in this category)</label><textarea style="min-height:130px" onchange="pfCatPrompt(this.value)">${esc(crImgPrompt(cat))}</textarea></div>
+  <div class="f"><label>Extra for just this post</label><textarea style="min-height:60px" onchange="pfExtra(this.value)">${esc(p.imgExtra||'')}</textarea></div>
+  <details><summary class="meta" style="cursor:pointer">Everything that gets sent</summary><pre style="white-space:pre-wrap;font-family:var(--font);font-size:12px;line-height:1.5;color:var(--text2);background:var(--surface3);border:1px solid var(--border);border-radius:var(--radius);padding:8px 10px;margin:8px 0 0">${esc(crFullPrompt(cat,words,p.imgExtra))}</pre></details>
+  <div class="acts"><div class="sp"></div><button class="btn btn-p" data-act="pfpclose">Done</button></div>`;
+}
+async function pfCatPrompt(v){const p=pfP();if(!p)return;const cats=bankData(),c=pfCatId(p);if(!cats[c])return;cats[c].imgPrompt=v.trim()===bankPrompt().trim()?'':v;await saveLib('bank',{cats});pfpRender();}
+async function pfExtra(v){await pfSet('imgExtra',v);pfpRender();}
+async function pfMake(){
+  const p=pfP();if(!p||pfBusy)return;
+  if(mode!=='cloud'||!user){toast('Sign in first');return;}
+  pfBusy='img';pfErr='';pfStep=2;pfRender();
+  try{await aiMakeImage(p,{keepText:true});toast('Image ready. Approve it or make a new one.');}
+  catch(e){pfErr='Could not make the image: '+e.message;pfStep=1;}
+  pfBusy='';pfRender();
+}
+async function pfWrite(){
+  const p=pfP();if(!p||pfBusy)return;
+  if(mode!=='cloud'||!user){toast('Sign in first');return;}
+  pfBusy='cap';pfRender();
+  try{
+    const o=await aiCapOpts(p),q=pfP(),have=(q.capOpts||[]);
+    await persist({...q,capOpts:[...have,...o.map(x=>({t:x.t,tags:x.tags}))].slice(-8)});
+  }catch(e){toast('Could not write them: '+e.message);}
+  pfBusy='';pfRender();
+}
+function pfUse(i){
+  const p=pfP(),o=pfOpts(p||{})[+i];if(!p||!o)return;
+  persist({...p,caption:o.t,hashtags:o.tags||p.hashtags||''}).then(()=>{pfRender();});
+  if(navigator.clipboard)navigator.clipboard.writeText(o.t+(o.tags?'\n\n'+o.tags:'')).catch(()=>{});
+  toast('In the caption');
+}
+async function pfFile(inp){
+  const f=inp.files[0];inp.value='';const p=pfP();if(!f||!p)return;
+  try{toast('Uploading…');const du=await shrinkJpg(f,1350,.9),blob=await (await fetch(du)).blob();
+    const d=await apiFetch('/upload?tmp=1',{method:'POST',headers:{'Content-Type':'image/jpeg'},body:blob});
+    await persist({...pfP(),imageUrl:d.url,imgOk:false,aiMade:false,stk:null});pfStep=2;pfRender();toast('Image added. Approve it to go on.');
+  }catch(e){toast('Upload failed: '+e.message);}
+}
+async function pfStock(){
+  const p=pfP();if(!p)return;const m=invMatch({bankRef:p.bankRef||'',type:p.type}),x=m&&stockOf(m[0]).ready[0];
+  if(!x){toast('No ready image for this post');return;}
+  await persist({...p,stk:{id:x.id,n:x.n,t:x.t},imageUrl:'',imgOk:false});await stockMarkUsed(x.id,p.id);pfRender();toast('Picked '+x.n);
+}
+async function pfLoadChans(){try{toast('Loading your Buffer channels…');const d=await apiFetch('/buffer/channels',{method:'GET'});bufChans=d.channels||[];pfRender();}catch(e){toast('Could not load: '+e.message);}}
+function pfSaveChans(){
+  const g=id=>{const v=($(id)||{}).value||'',i=v.indexOf('|');return i<0?['','']:[v.slice(0,i),v.slice(i+1)];};
+  const[ig,igName]=g('pf-ig'),[fb,fbName]=g('pf-fb');
+  saveLib('buffer',{ig,igName,fb,fbName},true).then(()=>{bufChans=null;pfRender();toast('Channels saved');});
+}
+async function pfSend(inp,preUrl){
+  const file=inp?inp.files[0]:null;if(inp)inp.value='';if(!file&&!preUrl)return;
+  let p=pfP();if(!p)return;
+  const c=bufCfg(),plat=p.platform||'',cap=(p.caption||'').trim(),date=p.date,time=p.time||'12:00';
+  if(!cap){toast('Needs a caption first');return;}
+  if(/Event/i.test(plat)){toast('Facebook events are made in Facebook, not Buffer');return;}
+  const story=/Story/i.test(plat),chans=[];
+  if(/IG/i.test(plat)){if(!c.ig){toast('Pick your Instagram channel first');return;}chans.push({id:c.ig,kind:story?'story':'post'});}
+  if(/FB/i.test(plat)&&!story){if(!c.fb){toast('Pick your Facebook channel first');return;}chans.push({id:c.fb,kind:'fb'});}
+  if(!chans.length){toast('Set Where (IG, FB) first');return;}
+  const due=new Date(date+'T'+time+':00');if(isNaN(due)){toast('Check the date and time');return;}
+  if(due<new Date()&&!confirm('That time has already passed. Send anyway?'))return;
+  const ht=(p.hashtags||'').trim(),text=cap+(ht&&!story?'\n\n'+ht:'');
+  pfBusy='send';pfRender();
+  try{
+    let up={url:preUrl};
+    if(!preUrl){toast('Preparing the image…');const du=await shrinkJpg(file,1350,.9),blob=await (await fetch(du)).blob();toast('Uploading the image…');up=await apiFetch('/upload?tmp=1',{method:'POST',headers:{'Content-Type':'image/jpeg'},body:blob});}
+    toast('Sending to Buffer…');
+    const r=await apiFetch('/buffer/post',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,dueAt:due.toISOString(),imageUrl:up.url,channels:chans})});
+    if(!(r.ids||[]).length){toast('Buffer said no: '+((r.errors||[])[0]||'unknown error'));}
+    else{
+      const q=pfP();
+      await persist({...q,appr:'ok',imgOk:true,created:true,scheduled:true,buf:{at:Date.now(),ids:r.ids},bids:[...new Set([...(q.bids||[]),...r.ids])]});
+      toast('In Buffer for '+due.toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+((r.errors||[]).length?' · but '+r.errors[0]:''));
+    }
+  }catch(e){toast('Buffer failed: '+e.message);}
+  pfBusy='';pfRender();
+}
+async function pfAct(a,arg){
+  const p=pfP();
+  if(a==='pfclose'){pfClose();return;}
+  if(a==='pfpclose'){$('pfp').classList.remove('show');return;}
+  if(a==='pfopen'){$('pfw').classList.remove('show');pfOpen(arg);return;}
+  if(!p&&!/^pfw/.test(a))return;
+  if(a==='pfstep'){pfStep=+arg;pfRender();return;}
+  if(a==='pfprompt'){pfpRender();$('pfp').classList.add('show');return;}
+  if(a==='pfmake'){pfMake();return;}
+  if(a==='pfnewidea'){await persist({...p,imageText:'',bankRef:''});pfRender();return;}
+  if(a==='pfapprove'){if(!p.imgOk)await persist({...p,imgOk:true,appr:'ok'});pfStep=3;pfRender();return;}
+  if(a==='pfuse'){pfUse(arg);return;}
+  if(a==='pfwrite'){pfWrite();return;}
+  if(a==='pfstock'){pfStock();return;}
+  if(a==='pfupload'){const f=$('pf-up');if(f)f.click();return;}
+  if(a==='pfchans'){pfLoadChans();return;}
+  if(a==='pfsavechans'){pfSaveChans();return;}
+  if(a==='pfsend'){
+    const d=($('pf-date')||{}).value||p.date,t=($('pf-time')||{}).value||p.time||'12:00',w=($('pf-plat')||{}).value||p.platform||'';
+    await persist({...p,date:d,time:t,platform:w.trim()});
+    const q=pfP();
+    if(/\/img\/tmp\//.test(q.imageUrl||''))pfSend(null,q.imageUrl);else{const f=$('pf-file');if(f)f.click();}
+    return;
+  }
+  if(a==='pffull'){const id=pfId;pfClose();openEdit(id);return;}
+  if(a==='pfdel'){if(!confirm('Delete this post?'))return;const id=pfId;$('pf').classList.remove('show');pfId=null;if(posts.find(x=>x.id===id))await removePost(id);else{await saveLib('hide',{ids:[...new Set([...((libOv.hide||{}).ids||[]),id])]});render();}return;}
+  if(a==='pfwprev'||a==='pfwnext'){pfWStart=addDays(pfWStart||todayStr(),a==='pfwnext'?7:-7);pfwRender();return;}
+  if(a==='pfwtoday'){pfWStart=todayStr();pfwRender();return;}
+  if(a==='pfwclose'){$('pfw').classList.remove('show');return;}
+  if(a==='pfwgo'){await fillWeek(false,pfWStart||todayStr(),true);return;}
+}
+/* The week pop-up: make a whole week of posts at once */
+function pfwRender(){
+  const box=$('pfw-box');if(!box)return;
+  const s=pfWStart||todayStr(),e=addDays(s,6),t=todayStr();
+  const list=vposts.filter(p=>!SCH_OUT(p)&&!p.posted&&p.date>=s&&p.date<=e).sort(sortFn),slots=fillSlots(s),ids=new Set(slots.map(x=>x.id));
+  const fmt=d=>new Date(d+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+  const why=p=>ids.has(p.id)?['Will be made','#6fcf8f']:pImg(p)?['Already has an image','var(--text3)']:p.date<t?['In the past','var(--text3)']:!pfCatId(p)?['Click to pick a category','#e8c46a']:!AUTO_CATS.includes(pfCatId(p))?['Needs real photos. Click to open','#e8c46a']:['Click to open','var(--text3)'];
+  const n=Math.min(slots.length,12);
+  box.innerHTML=`<h3 style="margin:0 0 4px">Create a week of posts</h3><div class="meta" style="margin:0 0 10px">Clio makes the image and caption options for each post below, then they wait in Schedule for your approval. Each image uses one AI image (a few cents).</div>
+  <div class="mnav" style="margin:0 0 10px"><button class="btn btn-g" data-act="pfwprev">‹</button><div class="mt" style="font-size:1rem">${esc(fmt(s))} to ${esc(fmt(e))}</div><button class="btn btn-g" data-act="pfwnext">›</button><button class="btn btn-g" data-act="pfwtoday">Today</button></div>
+  ${list.length?list.map(p=>{const w=why(p);return `<div class="schi" data-act="pfopen" data-arg="${esc(p.id)}"><div style="flex:1;min-width:0"><b style="font-weight:600;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.title)}</b><div class="meta" style="margin:2px 0 0">${esc(fmt(p.date))} · ${esc(TYPES[p.type]?TYPES[p.type].l:p.type)}</div></div><span class="meta" style="margin:0;color:${w[1]}">${w[0]}</span></div>`;}).join(''):'<div class="empty">No posts this week. Add some to the calendar first.</div>'}
+  <div class="acts"><button class="btn btn-g" data-act="pfwclose">Close</button><div class="sp"></div><button class="btn btn-p" data-act="pfwgo" ${n&&!fillBusy?'':'disabled style="opacity:.4"'}>${fillBusy?'Creating…':n?'Create '+n+' post'+(n>1?'s':''):'Nothing to create'}</button></div>`;
+}
+['pf','pfp','pfw'].forEach(id=>{const el=$(id);
+  el.addEventListener('click',e=>{if(e.target===el){if(id==='pf')pfClose();else el.classList.remove('show');return;}const a=e.target.closest('[data-act]');if(a){if(a.tagName==='A')e.preventDefault();act(a.dataset.act,a.dataset.arg);}});});
 function invLow(){return Object.entries(invItems()).map(([id,v])=>[id,{...v,count:invN(id,v)}]).filter(([,v])=>(+v.low||0)>0&&(+v.count||0)<=(+v.low||0));}
 function vInventory(){$('view').innerHTML=head('Inventory','Stock of finished posts.')+invHtml();}
 function invHtml(){
@@ -3615,7 +3848,7 @@ function exportBuffer(){
   toast(`Instagram ${ig.length} · Facebook ${fb.length}`+(noCap?` · ${noCap} skipped (no caption)`:'')+(igNoImg?` · ${igNoImg} Instagram posts need an image`:''));
 }
 
-window.imgTextPick=imgTextPick;window.embCopyCur=f=>embCopy(editingId,f);window.embUse=embUse;window.closeEdit=closeEdit;window.saveEdit=saveEdit;window.addSlide=addSlide;window.delPost=delPost;window.encore=encore;window.muse=muse;window.libSaveEdit=libSaveEdit;window.ledRule=ledRule;window.libHide=libHide;window.addTags=addTags;window.setWin=setWin;window.tw=null;Object.defineProperty(window,'tw',{get:()=>tw,set:v=>{tw=v;}});Object.defineProperty(window,'twKey',{get:()=>twKey});window.twPick=twPick;window.twAdd=twAdd;window.twDelTask=twDelTask;window.twMove=twMove;window.twNewSet=twNewSet;window.twDelSet=twDelSet;window.twSave=twSave;window.libUpload=libUpload;window.aiCaption=aiCaption;window.capPrompt=capPrompt;window.openGfx=openGfx;window.gfxPick=gfxPick;window.gfxSaveBg=gfxSaveBg;window.gfxUse=gfxUse;window.uploadImg=uploadImg;window.imgPrev=imgPrev;window.autoFillSet=autoFillSet;window.schWords=schWords;window.mkOpen=mkOpen;window.mkPickBg=mkPickBg;window.mkFinish=mkFinish;window.mkSaveLayout=mkSaveLayout;window.bufLoad=bufLoad;window.bufSaveCfg=bufSaveCfg;window.bufSend=bufSend;window.bufGo=bufGo;window.brSet=brSet;window.simSet=simSet;window.simPat=simPat;window.brV=brV;window.render=render;window.stockPick=stockPick;window.stockUseNext=stockUseNext;window.stockClear=stockClear;['f-bank','f-type'].forEach(i=>{const e=document.getElementById(i);if(e)e.addEventListener('change',stockForm);});
+window.imgTextPick=imgTextPick;window.embCopyCur=f=>embCopy(editingId,f);window.embUse=embUse;window.closeEdit=closeEdit;window.saveEdit=saveEdit;window.addSlide=addSlide;window.delPost=delPost;window.encore=encore;window.muse=muse;window.libSaveEdit=libSaveEdit;window.ledRule=ledRule;window.libHide=libHide;window.addTags=addTags;window.setWin=setWin;window.tw=null;Object.defineProperty(window,'tw',{get:()=>tw,set:v=>{tw=v;}});Object.defineProperty(window,'twKey',{get:()=>twKey});window.twPick=twPick;window.twAdd=twAdd;window.twDelTask=twDelTask;window.twMove=twMove;window.twNewSet=twNewSet;window.twDelSet=twDelSet;window.twSave=twSave;window.libUpload=libUpload;window.aiCaption=aiCaption;window.capPrompt=capPrompt;window.openGfx=openGfx;window.gfxPick=gfxPick;window.gfxSaveBg=gfxSaveBg;window.gfxUse=gfxUse;window.uploadImg=uploadImg;window.imgPrev=imgPrev;window.autoFillSet=autoFillSet;window.pfCatSet=pfCatSet;window.pfCapEdit=pfCapEdit;window.pfFile=pfFile;window.pfSend=pfSend;window.pfCatPrompt=pfCatPrompt;window.pfExtra=pfExtra;window.pfFromEdit=pfFromEdit;window.schWords=schWords;window.mkOpen=mkOpen;window.mkPickBg=mkPickBg;window.mkFinish=mkFinish;window.mkSaveLayout=mkSaveLayout;window.bufLoad=bufLoad;window.bufSaveCfg=bufSaveCfg;window.bufSend=bufSend;window.bufGo=bufGo;window.brSet=brSet;window.simSet=simSet;window.simPat=simPat;window.brV=brV;window.render=render;window.stockPick=stockPick;window.stockUseNext=stockUseNext;window.stockClear=stockClear;['f-bank','f-type'].forEach(i=>{const e=document.getElementById(i);if(e)e.addEventListener('change',stockForm);});
 window.addEventListener('hashchange',()=>{let h=location.hash.slice(1);if(['library','bank','cadence','inventory'].includes(h)){location.hash='templates';return;}if((TABS.some(t=>t[0]===h)||h==='events')&&h!==tab){editing=false;tab=h;render();}});
 applyTheme(document.documentElement.getAttribute('data-theme')||'dark');
 init();
