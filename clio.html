@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
 <title>Belladonna Clio</title>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Cinzel:wght@400;600;700&family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
-<script>try{var _t=localStorage.getItem("bn_clio_theme");if(_t)document.documentElement.setAttribute("data-theme",_t)}catch(e){}</script>
+<script>document.documentElement.setAttribute("data-theme","light")</script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
 /* HQ is the canonical style: black + gold. Light mode uses the Planner's cream palette. */
@@ -574,7 +574,6 @@ let calMode=(()=>{try{return localStorage.getItem('bn_clio_calmode')||'list';}ca
 let calMonth=(()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');})();
 function applyTheme(t){
   document.documentElement.setAttribute('data-theme',t);
-  try{localStorage.setItem('bn_clio_theme',t);}catch(e){}
   const b=document.getElementById('th');if(b)b.textContent=t==='dark'?'☀ Light':'☾ Dark';
 }
 const TABS=[['dashboard','Dashboard'],['calendar','Schedule'],['brainstorm','Brainstorm'],['studio','Studio'],['events','Events'],['echo','Echo'],['templates','Templates'],['listings','Listings']];
@@ -814,7 +813,9 @@ function render(){
   if(mode==='cloud'&&!user){$('tabs').innerHTML='';banner('');vSignIn();return;}
   if(!bankRestored&&libOv.bank){bankRestored=true;bankReturnAll();}
   syncTypes();
-  vposts=posts.concat(virtualRows());
+  const gById=new Map(gigs.map(g=>[String(g.id),g]));
+  const orphan=p=>{const m=/^g_(.+)_(ev|tonight|host|tw|best)$/.exec(p.id);if(!m||!gigsLoaded||!gigs.length)return false;if(p.created||p.scheduled||p.posted||pImg(p))return false;const g=gById.get(m[1]);return !g||g.status==='cancelled';};
+  vposts=posts.filter(p=>!orphan(p)).concat(virtualRows());
   const tabBtns=TABS.map(([k,l])=>`<button class="tab ${tab===k?'on':''}" data-act="tab" data-arg="${k}">${l}</button>`).join('');
   $('tabs').innerHTML=tabBtns;
   $('navmenu').innerHTML=tabBtns+`<button class="tab" data-act="theme">${document.documentElement.getAttribute('data-theme')==='light'?'☾ Dark mode':'☀ Light mode'}</button>`+((mode==='cloud'&&user)?'<button class="tab" data-act="signout">Sign out</button>':'');
@@ -1178,7 +1179,7 @@ async function syncBigNights(){
   const want=new Map();campNights().forEach(c=>want.set(c.id,c));
   for(const p of posts.filter(x=>x.type==='big'&&x.hqGig)){
     const c=want.get(p.id);
-    if(!c){if(p.posted)continue;for(const d of depsOf(evOf(p)))await rawDel(d.id);await rawDel(p.id);changed=true;continue;}
+    if(!c){if(p.posted||p.created)continue;for(const d of depsOf(evOf(p)).filter(x=>!x.created))await rawDel(d.id);await rawDel(p.id);changed=true;continue;}
     const title=campTitle(c);
     if(p.title!==title||p.date!==c.date){
       for(const d of depsOf(evOf(p)))await rawDel(d.id);
@@ -1193,7 +1194,9 @@ async function syncBigNights(){
   const wantFb=new Map();
   gigs.filter(g=>g.fbEvent&&g.date&&g.status!=='cancelled'&&g.date>=t).forEach(g=>wantFb.set('hqfb_'+g.id,g));
   for(const p of posts.filter(x=>x.hqFb)){
-    if(!wantFb.has(p.id)&&!p.posted){await rawDel(p.id);changed=true;}
+    if(wantFb.has(p.id)||p.posted||p.created)continue;
+    const g=gigs.find(x=>'hqfb_'+x.id===p.id);
+    if(!g?p.date>=t:(g.status==='cancelled'||!g.fbEvent)){await rawDel(p.id);changed=true;}
   }
   for(const [id,g] of wantFb){
     const nm=g.bigName||((g.kind||'Event')+' at '+g.venue),LD=fbLead(),by=addDays(g.date,-LD),when=by<t?t:by;
@@ -3396,7 +3399,7 @@ function vSchedule(){
   const cells=[];for(let i=0;i<startDow;i++)cells.push(null);for(let d=1;d<=dim;d++)cells.push(Y+'-'+pad(M)+'-'+pad(d));while(cells.length%7)cells.push(null);
   const grid=cells.map(ds=>{
     if(!ds)return '<div></div>';const ps=by[ds]||[];
-    return `<div data-sday="${ds}" style="min-height:96px;border-radius:10px;padding:4px;background:${ds===t?'var(--gold-dim)':'transparent'};border:1px solid ${ds===t?'var(--border-gold)':'var(--border)'}"><div class="meta" style="margin:0 0 3px;font-size:11px;${ds===t?'color:var(--gold2)':''}">${+ds.slice(8)}</div>${ps.length?(()=>{const i=Math.min(schIdx[ds]||0,ps.length-1);return schTile(ps[i],false)+`<div style="display:flex;justify-content:center;gap:4px;margin:5px 0 2px;flex-wrap:wrap">${ps.map((q,k)=>`<i data-act="schcell" data-arg="${ds}|=${k}" title="${esc(q.title)}" style="cursor:pointer;width:9px;height:9px;border-radius:50%;background:${pCol(q)};${k===i?'outline:2px solid var(--gold);outline-offset:1px':''}"></i>`).join('')}</div>${ps.length>1?`<div style="display:flex;justify-content:center;align-items:center;gap:8px"><span data-act="schcell" data-arg="${ds}|-1" style="cursor:pointer;padding:0 6px;color:var(--gold2)">‹</span><span class="meta" style="margin:0;font-size:10px">${i+1}/${ps.length}</span><span data-act="schcell" data-arg="${ds}|+1" style="cursor:pointer;padding:0 6px;color:var(--gold2)">›</span></div>`:''}`;})():''}</div>`;
+    return `<div data-sday="${ds}" style="min-height:0;overflow:hidden;border-radius:10px;padding:4px;background:${ds===t?'var(--gold-dim)':'transparent'};border:1px solid ${ds===t?'var(--border-gold)':'var(--border)'}"><div class="meta" style="margin:0 0 3px;font-size:11px;${ds===t?'color:var(--gold2)':''}">${+ds.slice(8)}</div>${ps.length?(()=>{const i=Math.min(schIdx[ds]||0,ps.length-1);return `<div style="width:clamp(44px,72%,72px);margin:0 auto">${schTile(ps[i],false)}</div>`+`<div style="display:flex;justify-content:center;gap:4px;margin:5px 0 2px;flex-wrap:wrap">${ps.map((q,k)=>`<i data-act="schcell" data-arg="${ds}|=${k}" title="${esc(q.title)}" style="cursor:pointer;width:9px;height:9px;border-radius:50%;background:${pCol(q)};${k===i?'outline:2px solid var(--gold);outline-offset:1px':''}"></i>`).join('')}</div>${ps.length>1?`<div style="display:flex;justify-content:center;align-items:center;gap:8px"><span data-act="schcell" data-arg="${ds}|-1" style="cursor:pointer;padding:0 6px;color:var(--gold2)">‹</span><span class="meta" style="margin:0;font-size:10px">${i+1}/${ps.length}</span><span data-act="schcell" data-arg="${ds}|+1" style="cursor:pointer;padding:0 6px;color:var(--gold2)">›</span></div>`:''}`;})():''}</div>`;
   }).join('');
   const ig=vposts.filter(p=>!isMile(p)&&/IG/.test(p.platform||'')&&!/Story/i.test(p.platform||'')&&pImg(p)).sort((a,b)=>sortFn(b,a)).slice(0,15);
   const mdiff=(Y*12+M)-((+t.slice(0,4))*12+(+t.slice(5,7))),mnav=`<div class="mnav" style="margin:0 0 10px"><button class="btn btn-g" data-act="schprev" ${mdiff<=-2?'disabled style="opacity:.35"':''}>‹</button><div class="mt" style="font-size:1.05rem">${esc(monthTitle)}</div><button class="btn btn-g" data-act="schnext" ${mdiff>=4?'disabled style="opacity:.35"':''}>›</button><button class="btn btn-g" data-act="mtoday">Today</button></div>`;
