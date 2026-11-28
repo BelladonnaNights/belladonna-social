@@ -3188,6 +3188,8 @@ function mkEnsure(){
   el.innerHTML=`<div class="box" style="max-width:940px"><h3>Make image from template</h3>
   <div style="display:flex;gap:14px;flex-wrap:wrap"><div style="flex:1;min-width:250px">
    <div class="f"><label>Template</label><select id="mk-tpl"></select></div>
+   <div id="mk-warn" class="banner err" style="display:none;margin:0 0 8px"></div>
+   <div class="tools" style="margin:0 0 8px"><button class="btn btn-g" type="button" onclick="document.getElementById('mk-bgfile').click()">Choose a blank background for this template</button><input type="file" id="mk-bgfile" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="mkPickBg(this)"/></div>
    <div class="f"><label>Words on the image</label><textarea id="mk-text" style="min-height:110px"></textarea></div>
    <div class="f2"><div class="f"><label>Font</label><select id="mk-font">${MK_FONTS.map(f=>`<option value="${f[0]}">${f[1]}</option>`).join('')}</select></div><div class="f"><label>Color</label><input type="color" id="mk-color" value="#f0ece0" style="width:100%;height:36px"/></div></div>
    <div class="f"><label>Biggest size (shrinks by itself to fit the area)</label><input type="range" id="mk-size" min="30" max="220" value="110"/></div>
@@ -3209,12 +3211,12 @@ function mkEnsure(){
 function mkOpts(){return {font:$('mk-font').value,color:$('mk-color').value,size:+$('mk-size').value,align:$('mk-align').value,valign:$('mk-valign').value,caps:$('mk-caps').checked,shadow:$('mk-shadow').checked};}
 async function mkOpen(){
   mkEnsure();
-  const L=libList(false).filter(e=>(libOv[e.id]||{}).tplImg);
-  if(!L.length){toast('No template pictures yet. Upload an example under Templates first.');return;}
+  const L=libList(false).filter(e=>(libOv[e.id]||{}).bgUrl||(libOv[e.id]||{}).tplImg);
+  if(!L.length){toast('No templates with a picture yet. Add one under Templates first.');return;}
   $('mk-tpl').innerHTML=L.map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('');
   const want=mkTplId();$('mk-tpl').value=L.some(e=>e.id===want)?want:L[0].id;
   const ref=$('f-bank').value,hit=ref?bankFind(ref):null;
-  $('mk-text').value=$('f-imgtext').value.trim()||(hit&&hit.item&&hit.item.t)||$('f-title').value.trim();
+  $('mk-text').value=$('f-imgtext').value.trim()||(hit&&hit.item&&hit.item.t)||'';
   $('mkov').classList.add('show');
   try{await Promise.all(MK_FONTS.map(f=>document.fonts.load(`${f[2]} 40px "${f[0]}"`)));}catch(e){}
   await mkLoad($('mk-tpl').value);
@@ -3223,7 +3225,10 @@ async function mkLoad(id){
   mk.tpl=id;const o=(libOv[id]||{}),t=o.txt||{};
   mk.rect=t.rect||{x:.1,y:.3,w:.8,h:.4};
   $('mk-font').value=t.font||'Cinzel';$('mk-color').value=t.color||'#f0ece0';$('mk-size').value=t.size||110;$('mk-align').value=t.align||'center';$('mk-valign').value=t.valign||'middle';$('mk-caps').checked=!!t.caps;$('mk-shadow').checked=t.shadow!==false;
-  mk.img=await loadImg(o.tplImg,true);
+  mk.blank=!!o.bgUrl;
+  mk.img=await loadImg(o.bgUrl||o.tplImg,true);
+  const w=$('mk-warn');w.style.display=mk.blank?'none':'block';
+  w.textContent='This template only has your example picture, and it already has words printed on it. Drawing on top of it would overlap. Choose a blank version of the template (same art, no words) with the button below.';
   if(!mk.img){toast('Could not load that template picture');return;}
   mkDraw(true);
 }
@@ -3245,7 +3250,16 @@ function mkRender(cv,outline){
 }
 function mkDraw(outline){const cv=$('mk-cv');if(cv)mkRender(cv,outline);}
 function mkSaveLayout(){const o=mkOpts();saveLib(mk.tpl,{txt:{...o,rect:mk.rect}},true).then(()=>toast('Text area saved for this template'));}
+async function mkPickBg(inp){
+  const f=inp.files[0];inp.value='';if(!f)return;
+  try{toast('Saving the blank background…');const blob=await shrink(f,2000);
+    const d=await apiFetch('/upload',{method:'POST',headers:{'Content-Type':blob.type||'image/jpeg'},body:blob});
+    await saveLib(mk.tpl,{bgUrl:d.url});toast('Saved as this template\'s blank background');await mkLoad(mk.tpl);
+  }catch(e){toast('Save failed: '+e.message);}
+}
 async function mkFinish(how){
+  if(!mk.blank){toast('Choose a blank background for this template first');return;}
+  if(!$('mk-text').value.trim()){toast('Type the words for the image first');return;}
   const out=document.createElement('canvas');mkRender(out,false);
   const blob=await new Promise(r=>out.toBlob(r,'image/png'));if(!blob){toast('Could not make the image');return;}
   const base=($('mk-text').value.trim().slice(0,32).replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'')||'post').toLowerCase(),name='clio-'+base+'-'+Date.now().toString(36).slice(-4)+'.png';
@@ -3495,7 +3509,7 @@ function exportBuffer(){
   toast(`Instagram ${ig.length} · Facebook ${fb.length}`+(noCap?` · ${noCap} skipped (no caption)`:'')+(igNoImg?` · ${igNoImg} Instagram posts need an image`:''));
 }
 
-window.imgTextPick=imgTextPick;window.embCopyCur=f=>embCopy(editingId,f);window.embUse=embUse;window.closeEdit=closeEdit;window.saveEdit=saveEdit;window.addSlide=addSlide;window.delPost=delPost;window.encore=encore;window.muse=muse;window.libSaveEdit=libSaveEdit;window.ledRule=ledRule;window.libHide=libHide;window.addTags=addTags;window.setWin=setWin;window.tw=null;Object.defineProperty(window,'tw',{get:()=>tw,set:v=>{tw=v;}});Object.defineProperty(window,'twKey',{get:()=>twKey});window.twPick=twPick;window.twAdd=twAdd;window.twDelTask=twDelTask;window.twMove=twMove;window.twNewSet=twNewSet;window.twDelSet=twDelSet;window.twSave=twSave;window.libUpload=libUpload;window.aiCaption=aiCaption;window.capPrompt=capPrompt;window.openGfx=openGfx;window.gfxPick=gfxPick;window.gfxSaveBg=gfxSaveBg;window.gfxUse=gfxUse;window.uploadImg=uploadImg;window.imgPrev=imgPrev;window.mkOpen=mkOpen;window.mkFinish=mkFinish;window.mkSaveLayout=mkSaveLayout;window.bufLoad=bufLoad;window.bufSaveCfg=bufSaveCfg;window.bufSend=bufSend;window.brSet=brSet;window.simSet=simSet;window.simPat=simPat;window.brV=brV;window.render=render;window.stockPick=stockPick;window.stockUseNext=stockUseNext;window.stockClear=stockClear;['f-bank','f-type'].forEach(i=>{const e=document.getElementById(i);if(e)e.addEventListener('change',stockForm);});
+window.imgTextPick=imgTextPick;window.embCopyCur=f=>embCopy(editingId,f);window.embUse=embUse;window.closeEdit=closeEdit;window.saveEdit=saveEdit;window.addSlide=addSlide;window.delPost=delPost;window.encore=encore;window.muse=muse;window.libSaveEdit=libSaveEdit;window.ledRule=ledRule;window.libHide=libHide;window.addTags=addTags;window.setWin=setWin;window.tw=null;Object.defineProperty(window,'tw',{get:()=>tw,set:v=>{tw=v;}});Object.defineProperty(window,'twKey',{get:()=>twKey});window.twPick=twPick;window.twAdd=twAdd;window.twDelTask=twDelTask;window.twMove=twMove;window.twNewSet=twNewSet;window.twDelSet=twDelSet;window.twSave=twSave;window.libUpload=libUpload;window.aiCaption=aiCaption;window.capPrompt=capPrompt;window.openGfx=openGfx;window.gfxPick=gfxPick;window.gfxSaveBg=gfxSaveBg;window.gfxUse=gfxUse;window.uploadImg=uploadImg;window.imgPrev=imgPrev;window.mkOpen=mkOpen;window.mkPickBg=mkPickBg;window.mkFinish=mkFinish;window.mkSaveLayout=mkSaveLayout;window.bufLoad=bufLoad;window.bufSaveCfg=bufSaveCfg;window.bufSend=bufSend;window.brSet=brSet;window.simSet=simSet;window.simPat=simPat;window.brV=brV;window.render=render;window.stockPick=stockPick;window.stockUseNext=stockUseNext;window.stockClear=stockClear;['f-bank','f-type'].forEach(i=>{const e=document.getElementById(i);if(e)e.addEventListener('change',stockForm);});
 window.addEventListener('hashchange',()=>{let h=location.hash.slice(1);if(['library','bank','cadence','inventory'].includes(h)){location.hash='templates';return;}if((TABS.some(t=>t[0]===h)||h==='events')&&h!==tab){editing=false;tab=h;render();}});
 applyTheme(document.documentElement.getAttribute('data-theme')||'dark');
 init();
