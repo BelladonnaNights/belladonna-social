@@ -178,9 +178,9 @@ select:focus,input:focus,textarea:focus{outline:none;border-color:var(--gold);}
 input.qbox{width:100%!important;max-width:760px!important;flex:1 1 320px;box-sizing:border-box;font-family:var(--font);font-size:17px!important;padding:15px 20px!important;min-height:54px!important;border:1px solid var(--border-gold)!important;border-radius:14px!important;background:var(--surface3);color:var(--text);outline:none}
 input.qbox:focus{border-color:var(--gold)!important;box-shadow:0 0 0 3px var(--gold-dim)}
 /* section headings: quiet title, small icon buttons */
-.sechd{display:flex;align-items:center;gap:10px;margin:26px 0 10px;padding-bottom:8px;border-bottom:1px solid var(--border)}
-.sechd .st{font-family:var(--cinzel);letter-spacing:.16em;text-transform:uppercase;font-size:.95rem;color:var(--gold2)}
-.sechd .sn{font-size:.72rem;color:var(--text3)}
+.sechd{display:flex;align-items:center;gap:12px;margin:34px 0 12px;padding-bottom:8px;border-bottom:2px solid var(--gold);cursor:pointer}
+.sechd .st{font-family:var(--display);letter-spacing:.1em;text-transform:uppercase;font-size:1.9rem;color:var(--gold);line-height:1.1}
+.sechd .sn{font-size:.9rem;color:var(--text3)}
 .sechd .sp{flex:1}
 .ibtn{width:30px;height:30px;border-radius:50%;border:1px solid var(--border);background:none;color:var(--text3);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;opacity:.6;transition:all .15s}
 .ibtn:hover:not([disabled]){opacity:1;border-color:var(--gold);color:var(--gold)}
@@ -253,6 +253,7 @@ input.qbox:focus{border-color:var(--gold)!important;box-shadow:0 0 0 3px var(--g
 </div>
 <div class="ov" id="pf"><div class="box" id="pf-box" style="max-width:640px"></div></div>
 <div class="ov" id="pfp" style="z-index:120"><div class="box" id="pfp-box" style="max-width:560px"></div></div>
+<div class="ov" id="pfl" style="z-index:130"><div class="box" id="pfl-box" style="max-width:720px;padding:0;display:flex;flex-direction:column;max-height:88vh"></div></div>
 <div class="ov" id="pfw" style="z-index:110"><div class="box" id="pfw-box" style="max-width:560px"></div></div>
 <div class="toast" id="toast"></div>
 
@@ -560,6 +561,7 @@ function buildSeed(){
 
 /* ── STATE ── */
 let emCfg={},emAv='';
+let libFirst=false;
 let db=null,fs=null,auth=null,authMod=null,user=null,authChecked=false,unsubs=[],mode='local',posts=[],vposts=[],gigs=[],hqGigs=[],libOv={},rtMod=null,rtdb=null,rt={};
 let tab=(location.hash||'#dashboard').slice(1);
 let kindF='all';
@@ -613,7 +615,7 @@ async function init(){
           unsubs.push(fs.onSnapshot(fs.collection(db,COL_POSTS),snap=>{posts=snap.docs.map(d=>({id:d.id,...d.data()}));postsLoaded=true;render();bigSoon();},bad));
           unsubs.push(fs.onSnapshot(fs.doc(db,'agent_config','social'),snap=>{emCfg=snap.exists()?snap.data():{};render();if($('ov')&&$('ov').classList.contains('show'))emberBox(editingId);},err=>console.warn('Sabine captions:',err.message)));
           unsubs.push(fs.onSnapshot(fs.doc(db,'agent_config','avatars'),snap=>{const a=snap.exists()?snap.data():{};emAv=a.ember||'';},err=>{}));
-          unsubs.push(fs.onSnapshot(fs.collection(db,COL_LIB),snap=>{libOv={};snap.docs.forEach(d=>libOv[d.id]=d.data());libLoaded=true;render();bigSoon();},bad));
+          unsubs.push(fs.onSnapshot(fs.collection(db,COL_LIB),snap=>{libOv={};snap.docs.forEach(d=>libOv[d.id]=d.data());if(!libFirst){libFirst=true;resetFolds();}libLoaded=true;render();bigSoon();},bad));
           unsubs.push(fs.onSnapshot(fs.collection(db,'gig_schedule'),snap=>{hqGigs=snap.docs.map(d=>({id:d.id,...d.data()}));rebuildGigs();gigsLoaded=true;render();bigSoon();},err=>console.warn('gig_schedule:',err.message)));
           if(rtdb){[['tv','trivia/planner/venues'],['tg','trivia/planner/gigs'],['kv','trivia/planner/karaokeVenues'],['kg','trivia/planner/karaokeGigs'],['ev','trivia/planner/eventVenues'],['eg','trivia/planner/eventGigs'],['bv','bingo/landing/venues'],['bs','bingo/landing/schedule'],['mv','venues']].forEach(([k,path])=>{try{unsubs.push(rtMod.onValue(rtMod.ref(rtdb,path),sn=>{rt[k]=sn.val()||{};rtSoon();},err=>console.warn(path+': '+err.message)));}catch(e){console.warn(path,e.message);}});}
           setTimeout(()=>syncBuffer(false),5000);setTimeout(()=>{if(mode==='cloud'&&posts.length)migrateTitles();},3500);setTimeout(()=>{if(mode==='cloud'&&posts.length)runGen(false);},4500);
@@ -624,7 +626,7 @@ async function init(){
   }
   if(mode==='local'){
     posts=JSON.parse(localStorage.getItem(LS)||'[]');
-    libOv=JSON.parse(localStorage.getItem(LS_LIB)||'{}');
+    libOv=JSON.parse(localStorage.getItem(LS_LIB)||'{}');resetFolds();
   }
   const m=$('mode');
   m.textContent=mode==='cloud'?'Synced':'This browser only';
@@ -782,6 +784,11 @@ function nightLines(from,to,perDate){
 }
 
 /* ── SHELL ── */
+function resetFolds(){
+  libOv.tplui={...(libOv.tplui||{}),open:{},gopen:{},invOpen:{},secOpen:{},bkUsed:{},crOpen:{},stockOpen:{},liveOpen:{},setOpen:false,emSec:false,emRows:{}};
+  if(libOv.bank)libOv.bank={...libOv.bank,open:{}};
+}
+function secOpenNow(k){return tplDue||tplQ.trim()!==''||!!(((libOv.tplui||{}).secOpen)||{})[k];}
 function setTab(t){if(t==='inventory'){tplGrp='all';libOv.settings={...(libOv.settings||{}),tplViewV2:'use'};saveLib('settings',{tplViewV2:'use'},true);t='templates';}document.body.classList.remove('menu-open');editing=false;if(!['bank','templates','cadence'].includes(t))bankReturnAll();tab=t;location.hash=t;render();window.scrollTo(0,0);}
 function vSignIn(){
   $('view').innerHTML=head('Belladonna Clio','Sign in with your admin account.')+(authChecked?`<div class="card" style="max-width:380px"><span class="lbl">Email or username</span><input type="text" id="si-id" autocomplete="username"/><span class="lbl">Password</span><input type="password" id="si-pw" autocomplete="current-password"/><div style="margin-top:12px"><button class="btn btn-p" data-act="signin">Sign in</button></div></div>`:'<div class="empty">Checking sign-in…</div>');
@@ -1610,6 +1617,7 @@ function act(a,arg){
   else if(a==='tvw'){tplGrp='all';saveLib('settings',{tplViewV2:arg},true).then(render);}
   else if(a==='tgf'){tplGrp=arg;render();}
   else if(a==='tdue'){tplDue=!tplDue;render();}
+  else if(a==='secfold'){const o={...((libOv.tplui||{}).secOpen||{})};if(o[arg])delete o[arg];else o[arg]=true;saveLib('tplui',{secOpen:o},true).then(render);}
   else if(a==='tgrp'){const o={...((libOv.tplui||{}).gopen||{})};o[arg]=!gopenNow(arg);saveLib('tplui',{gopen:o},true).then(render);}
   else if(a==='tset'){saveLib('tplui',{setOpen:!(libOv.tplui||{}).setOpen},true).then(render);}
   else if(/^bk/.test(a))bankAct(a,arg);
@@ -2299,7 +2307,7 @@ const BANK_SEED=[
   ['debates','Rook Debates & Lists','cv_scroll','ROOK DEBATES'],['inside','Inside Belladonna w/ Ahnna','cv_scroll','INSIDE BELLADONNA'],['hostspot','Host Spotlight','cv_scroll','HOST SPOTLIGHT'],['collage','Post Collage / Event Highlights','cv_scroll','EVENT HIGHLIGHTS'],['bestm','Best Dressed Monthly Winners','cv_scroll','BEST DRESSED'],
   ['reels','Reel & Video Ideas','cv_reel','BELLADONNA REELS'],['stories','Story Ideas (polls, Q&A, vote on next week)','','']
 ];
-const DEFAULT_MUSE=`I'm attaching a TEMPLATE image. Use it as an exact template for every graphic: keep the artwork, frames, flowers, fonts, colors, gold texture, layout and image size identical. Change ONLY the wording (and the picture, when I ask for one). Do not redesign it or add anything new.
+const DEFAULT_MUSE=`I'm attaching a TEMPLATE image. Use it as an exact template for every graphic: keep the artwork, frames, flowers, fonts, colors, gold texture, layout and image size identical. Change ONLY the wording (and the picture, when I ask for one). Do not redesign it or add anything new. Keep the border and frame exactly where and how they are in the template: same position, thickness, corner ornaments and distance from the edges. Do not move, resize, redraw, crop or add to the border.
 
 Make one PNG for each post I list at the bottom. Give me each one as its own PNG file, in the order listed. Spell every word exactly as I wrote it.
 
@@ -2741,6 +2749,8 @@ async function syncBuffer(manual){
 }
 
 /* Caption helper that costs nothing: builds a ready-to-paste prompt for the ChatGPT chat you already use */
+const DEFAULT_CAPOPT='Write 4 different caption options for THIS ONE post. Look at the attached image. Every option must be about what this image actually says and shows, in its own words and joke. Do not invent details (venue, time, prize, names) that are not given below. Each option is complete and ready to post. End EVERY option with one last line of 5 to 8 hashtags that fit this post (start with #BelladonnaNights, separated by spaces, nothing else on that line). Put a line containing only ---OPTION--- between the options. Return nothing except the options.';
+function capOptRules(){return ((libOv.settings||{}).capOpt||'').trim()||DEFAULT_CAPOPT;}
 const DEFAULT_CAP_RULES=`You are writing one social media caption for Belladonna Nights (the public name of Belladonna Audio Alchemies), a live entertainment company in the Seattle-Tacoma area, based in Auburn, WA. We run Music Bingo, Karaoke, Trivia, Sing-Along and themed nights at bars and venues. The look is gothic: black, gold and deep pink. The personality is not. You don't know us, so here is exactly how we talk.
 
 WHO IS TALKING
@@ -2926,13 +2936,14 @@ function tplPillRow(items,sel,act){
   return `<div class="bar">${items.map(([k,l,n,att])=>`<button class="chip ${sel===k?'on':''}" data-act="${act}" data-arg="${esc(k)}" ${att||''}>${esc(l)}${n!==undefined?' ('+n+')':''}</button>`).join('')}</div>`;
 }
 function tplUseParts(list){
-  const rows=bankCadList().filter(e=>qHas(tplQ,e.name,e.nick,freqText(e))).map(e=>{const r=ruleOf(e.id),k=r.kind;
-    const tier=e.silenced?'off':(k==='weekday'||k==='nth_week')?'week':(k==='monthly_day'||k==='month_end')?'month':k==='before_event'?'event':'manual';
+  const rows=bankCadList().concat(libList().filter(e=>!e.id.startsWith('cv_')&&!(MONTHLY_SET_IDS.includes(e.id)&&e.id!=='monthly'))).filter(e=>qHas(tplQ,e.name,e.nick,freqText(e))).map(e=>{const r=ruleOf(e.id),k=r.kind;
+    const tier=e.silenced?'off':k==='hq'?'night':(k==='weekday'||k==='nth_week')?'week':(k==='monthly_day'||k==='month_end')?'month':k==='before_event'?'event':'manual';
     return {e,tier,wd:r.weekday===undefined?9:((+r.weekday+6)%7)};});
-  const secs=[['week','Every week'],['month','Every month'],['event','Around each big night'],['manual','As needed'],['off','Paused / Retired']];
+  const secs=[['night','Every night (automatic from HQ)'],['week','Every week'],['month','Every month'],['event','Around each big night'],['manual','As needed'],['off','Paused / Retired']];
   const cats=bankData();
   const cards=secs.map(([k,l])=>{const L=rows.filter(x=>x.tier===k).sort((a,b)=>a.wd-b.wd);
-    return L.length?`<div class="sec">${esc(l)}</div>`+L.map(x=>{const c=x.e.cat;return `<div class="meta" style="margin:0 0 -2px;color:var(--gold2)">${esc(freqText(x.e))}</div>`+bankCatHtml(c,cats[c]);}).join(''):'';}).join('')
+    return L.length?`<div class="sechd" data-act="secfold" data-arg="u:${k}"><span class="st"><span style="font-size:1.2rem;margin-right:10px">${secOpenNow('u:'+k)?'▾':'▸'}</span>${esc(l)}</span><span class="sn">${L.length}</span></div>`+(secOpenNow('u:'+k)?L.map(x=>x.e.bank?(()=>{const c=x.e.cat;return `<div class="meta" style="margin:0 0 -2px;color:var(--gold2)">${esc(freqText(x.e))}</div>`+bankCatHtml(c,cats[c]);})():cadRow(x.e,false)).join(''):''):'';}).join('')
+    +(()=>{const idle=list.filter(t=>t.id!=='_none'&&!tplCats(t).length&&!tplTypes(t).length);return idle.length?`<div class="sechd" data-act="secfold" data-arg="u:idle"><span class="st"><span style="font-size:1.2rem;margin-right:10px">${secOpenNow('u:idle')?'▾':'▸'}</span>Templates with no posts yet</span><span class="sn">${idle.length}</span></div>`+(secOpenNow('u:idle')?idle.map(tplCard).join(''):''):'';})()
     +(()=>{const o=Object.entries(invItems()).filter(([,v])=>!v.cat||!cats[v.cat]);return o.length?`<div class="sec">Inventory not linked to a category</div>`+o.map(([id,v])=>`<div class="card" style="padding:8px 12px;margin-bottom:6px;display:flex;gap:8px;align-items:center"><b style="flex:1">${esc(v.name||'Untitled')}</b><b style="color:var(--gold2)">${invN(id,v)}</b><button class="btn btn-g" data-act="ivadj" data-arg="${id}|-1">−1</button><button class="btn btn-g" data-act="ivadj" data-arg="${id}|1">+1</button><button class="btn btn-d" data-act="ivdel" data-arg="${id}" style="padding:4px 10px">×</button></div>`).join(''):'';})()
     +`<div class="tools" style="margin:10px 0 0"><button class="btn btn-g" data-act="bknewt" data-arg="">+ Add a category</button></div>`;
   return ['','',cards];
@@ -2946,7 +2957,7 @@ function tplTemplateParts(list){
   let mgmt='',cards='';
   if(tplGrp==='all'){
     cards=secs.map(g=>{const its=list.filter(e=>e.id!=='_none'&&(e.group||'Other')===g);if(tplDue&&!its.length)return '';
-      const ix=secs.indexOf(g);return `<div data-sec="${esc(g)}" style="margin-bottom:6px"><div class="sechd"><span class="st">${esc(g)}</span><span class="sn">${its.length} template${its.length===1?'':'s'}</span><span class="sp"></span><button class="ibtn" type="button" data-act="secren" data-arg="${esc(g)}" title="Rename this section"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button><button class="ibtn" type="button" data-act="secup" data-arg="${esc(g)}" ${ix?'':'disabled'} title="Move up"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><button class="ibtn" type="button" data-act="secdn" data-arg="${esc(g)}" ${ix<secs.length-1?'':'disabled'} title="Move down"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><button class="ibtn danger" type="button" data-act="secdel" data-arg="${esc(g)}" title="Delete this section"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>${its.length?its.map(tplCard).join(''):'<div class="meta" style="margin:0">Empty. Pick this section on a template to move it here.</div>'}</div>`;}).join('')+(has?`<div class="sec">No template</div>${tplCard(list.find(x=>x.id==='_none'))}`:'');
+      const ix=secs.indexOf(g);return `<div data-sec="${esc(g)}" style="margin-bottom:6px"><div class="sechd" data-act="secfold" data-arg="t:${esc(g)}"><span class="st"><span style="font-size:1.2rem;margin-right:10px">${secOpenNow('t:'+g)?'▾':'▸'}</span>${esc(g)}</span><span class="sn">${its.length} template${its.length===1?'':'s'}</span><span class="sp"></span><button class="ibtn" type="button" data-act="secren" data-arg="${esc(g)}" title="Rename this section"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button><button class="ibtn" type="button" data-act="secup" data-arg="${esc(g)}" ${ix?'':'disabled'} title="Move up"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><button class="ibtn" type="button" data-act="secdn" data-arg="${esc(g)}" ${ix<secs.length-1?'':'disabled'} title="Move down"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><button class="ibtn danger" type="button" data-act="secdel" data-arg="${esc(g)}" title="Delete this section"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>${secOpenNow('t:'+g)?(its.length?its.map(tplCard).join(''):'<div class="meta" style="margin:0">Empty. Pick this section on a template to move it here.</div>'):''}</div>`;}).join('')+(has?`<div class="sec">No template</div>${tplCard(list.find(x=>x.id==='_none'))}`:'');
   }else if(tplGrp==='_none'){cards=tplCard(list.find(x=>x.id==='_none'));}
   else{
     const ix=secs.indexOf(tplGrp),its=list.filter(e=>e.id!=='_none'&&(e.group||'Other')===tplGrp);
@@ -2981,14 +2992,26 @@ function tplSettingsHtml(){
   <div class="card" style="max-width:520px;margin-top:16px"><span class="lbl">Worker address (for image uploads and Buffer sync)</span><input type="text" data-api="1" value="${esc(getApi())}" placeholder="https://clio-api.yourname.workers.dev"/></div>
   </div>`;
 }
+function pillarsHtml(){
+  const cats=Object.entries(bankData()),cad=bankCadList(),ym=todayStr().slice(0,7);
+  const catRow=([c,v])=>{const e=cad.find(x=>x.cat===c)||{},un=(v.items||[]).filter(x=>!x.used).length;
+    return `<div style="padding:8px 0;border-top:1px solid var(--border)"><div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><b style="font-weight:600;flex:1;min-width:140px">${esc(v.name)}</b>${v.badge?`<span class="nick">${esc(v.badge)}</span>`:''}${v.silenced?'<span class="nick" style="color:var(--rose)">Paused</span>':''}</div><div class="meta" style="margin:2px 0 6px">${esc(freqText(e))} · ${un} unused idea${un===1?'':'s'}</div><select data-bk="${esc(c)}" data-f="pillar" class="mini" title="Move to another pillar"><option value="">No pillar</option>${PILLARS.map(x=>`<option value="${x[0]}" ${(pillarOf(c,v)||[])[0]===x[0]?'selected':''}>${esc(x[1])}</option>`).join('')}</select></div>`;};
+  const monthCount=ids=>vposts.filter(p=>!isMile(p)&&p.date.startsWith(ym)&&ids.has(p.bankCat||(p.bankRef||'').split('|')[0])).length;
+  const box=(title,color,rows,n,note)=>`<div class="card" style="border-top:4px solid ${color};padding:14px 16px"><div style="display:flex;align-items:baseline;gap:10px"><div class="monthh" style="font-size:1.4rem;margin:0;border:0;padding:0;color:${color};flex:1">${esc(title)}</div>${n!==undefined?`<span class="meta" style="margin:0">${n} post${n===1?'':'s'} this month</span>`:''}</div>${note?`<div class="meta" style="margin:4px 0 6px">${esc(note)}</div>`:''}${rows||'<div class="meta" style="margin:8px 0 0">Nothing in this pillar yet. Move a category here with the menu on any category in another box.</div>'}</div>`;
+  const boxes=PILLARS.map(([k,name,color])=>{const L=cats.filter(([c,v])=>(pillarOf(c,v)||[])[0]===k);return box(name,color,L.map(catRow).join(''),monthCount(new Set(L.map(x=>x[0]))));}).join('');
+  const none=cats.filter(([c,v])=>!pillarOf(c,v)),types=libList().filter(e=>!e.id.startsWith('cv_')&&!(MONTHLY_SET_IDS.includes(e.id)&&e.id!=='monthly'));
+  const other=box('Not in a pillar','var(--text3)',none.map(catRow).join('')+(types.length?`<div style="padding:8px 0;border-top:1px solid var(--border)"><div class="meta" style="margin:0 0 4px">Other post types (graphics, stories, reminders)</div><div style="display:flex;gap:6px;flex-wrap:wrap">${types.map(e=>`<span class="nick">${esc(e.nick||e.name)}</span>`).join('')}</div></div>`:''),undefined,'Categories you have not put in a pillar yet, and the post types that are not made from the Content Bank.');
+  return `<div class="meta" style="margin:0 0 10px">Your six pillars and the kinds of posts in each. Use the menu on a category to move it to a different pillar.</div><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:start">${boxes}${other}</div>`;
+}
 function vTemplates(){
   tplGrp='all';tplDue=false;
   const view=tplViewNow(),all0=tplAll(),filt=(view==='template'||view==='use'||view==='post'),all=tplQ.trim()?all0.filter(t=>qHas(tplQ,t.name,t.nick,t.use,t.group,tplCats(t).map(([c,v])=>v.name+' '+(v.badge||'')).join(' '),tplTypes(t).map(x=>x.name).join(' '))):all0,list=(tplDue&&filt)?all.filter(tplIsDue):all;
   const chip=(k,l)=>`<button class="chip ${view===k?'on':''}" data-act="tvw" data-arg="${k}">${l}</button>`;
-  const top=`<div class="bar">${chip('template','By template')}${chip('use','By use')}${chip('post','Post view')}<div class="sp"></div><button class="btn btn-g" data-act="secnew">+ Add a section</button><button class="btn btn-p" data-act="tplnew">+ New template</button></div>`;
+  const top=`<div class="bar">${chip('template','By template')}${chip('use','By use')}${chip('post','Post view')}${chip('pillars','Pillars')}<div class="sp"></div><button class="btn btn-g" data-act="secnew">+ Add a section</button><button class="btn btn-p" data-act="tplnew">+ New template</button></div>`;
   const hd=head('Templates','Every look, its words and how often you post it, in one place. Switch the grouping to find things your way.');
   if(view==='inventory'){$('view').innerHTML=hd+top.replace(/<button class="btn btn-p"[^>]*>\+ New template<\/button>/,'').replace(/<button class="btn btn-g" data-act="secnew">[^<]*<\/button>/,'')+invHtml();return;}
   const details=`<div class="bar"><span class="meta" style="margin:0">Details for graphics:</span>${bankRangeHtml()}<span class="meta" style="margin:0">Week</span><select class="mini" id="bkwk">${[[-1,'Last week'],[0,'This week'],[1,'Next week'],[2,'Week after next']].map(([o,l])=>`<option value="${o}" ${bankWeek===o?'selected':''}>${l} (${bankWeekLabel(o)})</option>`).join('')}</select></div>`;
+  if(view==='pillars'){$('view').innerHTML=hd+top+pillarsHtml();return;}
   if(view==='schedule'){$('view').innerHTML=hd+top+details+tplScheduleHtml()+tplSettingsHtml();return;}
   if(view==='post'){
     const secs=tplSections(),tile=x=>{const u=(libOv[x.id]||{}).tplImg;return `<div class="gt" data-act="tplview" data-arg="${x.id}" style="aspect-ratio:4/5" title="${esc(x.name)}">${u?`<img src="${esc(u)}" alt="" loading="lazy" onerror="this.style.display='none'"/>`:''}<div class="gtl" style="${u?'justify-content:flex-end;background:linear-gradient(transparent 60%,rgba(0,0,0,.75));color:#fff':''}"><span>${esc(x.name)}</span>${u?'':'<span class="meta" style="margin:0">no example yet</span>'}</div></div>`;};
@@ -3475,7 +3498,7 @@ function schAct(a,arg){
 /* ── CREATE: Clio plans a post, makes the image from your template, writes the caption, and puts it in Schedule waiting for your approval. Uses the Worker's AI routes (OpenAI key lives in the Worker). ── */
 
 function crImgPrompt(cat){return (cat&&(cat.imgPrompt||'').trim())||bankPrompt();}
-function crFullPrompt(cat,text,extra){return crImgPrompt(cat)+(extra&&extra.trim()?'\n\nExtra for this one post: '+extra.trim():'')+'\n\nThe template picture is attached. Keep it exactly the same (artwork, frame, fonts, colors, layout) and change only the words and any pictures as described. Keep every border, frame line and word fully inside the picture, with a small margin on every side.\n\nPOSTS:\n'+text;}
+function crFullPrompt(cat,text,extra){return crImgPrompt(cat)+(extra&&extra.trim()?'\n\nExtra for this one post: '+extra.trim():'')+'\n\nThe template picture is attached. Keep it exactly the same (artwork, frame, fonts, colors, layout) and change only the words and any pictures as described. Keep the border and frame EXACTLY where and how they are in the template: same position, thickness, ornaments, corners and distance from the edges. Do not move, resize, redraw, crop or add to the border. Keep every border, frame line and word fully inside the picture, with a small margin on every side.\n\nPOSTS:\n'+text;}
 function createBox(c,v){
   const cv=v.canvas||'',img=(libOv[cv]||{}).tplImg,e=libList(true).find(x=>x.id===cv),open=!!((libOv.tplui||{}).crOpen||{})[c];
   const unused=(v.items||[]).filter(x=>!x.used),sample=unused[0]?unused[0].t:'(the words for the post go here)';
@@ -3531,13 +3554,14 @@ async function aiMakeImage(p,opts){
   }
   if(!text)throw new Error('No idea came back');
   const url=await aiImage(text,tpl,cat,p.imgExtra);
+  {const h2=ref&&bankFind(ref);if(h2&&!h2.item.used){const c2=bankData();const it2=c2[h2.c].items.find(x=>x.id===h2.i);if(it2){it2.used=true;await saveLib('bank',{cats:c2},true);}}}
   const np={...p,title:aiPlain(text).slice(0,70)||p.title,bankRef:ref,bankCat:c,imageText:text,imageUrl:url,stk:null,imgOk:false,appr:'wait',aiMade:true,capOpts:[]};
   await persist(np);
   return np;
 }
 async function aiCapOpts(p){
   const cat=pfCatOf(p)||{},text=pfWordsOf(p)||p.title,pr=(cat.name?crImgPrompt(cat):'').trim().slice(0,1200);
-  const raw=await aiText(capRules()+(cat.capPrompt&&cat.capPrompt.trim()?'\n\nExtra for this kind of post: '+cat.capPrompt.trim():'')+'\n\nWrite 4 different caption options for THIS ONE post. Look at the attached image. Every option must be about what this image actually says and shows, in its own words and joke. Do not invent details (venue, time, prize, names) that are not given below. Each option is complete and ready to post. Put a line containing only ---OPTION--- between the options. Return nothing except the options.','Post type: '+(TYPES[p.type]?TYPES[p.type].l:p.type)+'\nPost date: '+p.date+'\nThe words on the image, and any picture description: '+aiPlain(text)+(pr?'\nThe instructions the image was made from:\n'+pr:'')+(p.imgExtra&&p.imgExtra.trim()?'\nExtra instructions for this image: '+p.imgExtra.trim():'')+(cat.pnotes?'\nNotes for this kind of post: '+cat.pnotes:''),/\/img\//.test(p.imageUrl||'')?p.imageUrl:'');
+  const raw=await aiText(capRules()+(cat.capPrompt&&cat.capPrompt.trim()?'\n\nExtra for this kind of post: '+cat.capPrompt.trim():'')+'\n\n'+capOptRules(),'Post type: '+(TYPES[p.type]?TYPES[p.type].l:p.type)+'\nPost date: '+p.date+'\nThe words on the image, and any picture description: '+aiPlain(text)+(pr?'\nThe instructions the image was made from:\n'+pr:'')+(p.imgExtra&&p.imgExtra.trim()?'\nExtra instructions for this image: '+p.imgExtra.trim():'')+(cat.pnotes?'\nNotes for this kind of post: '+cat.pnotes:''),/\/img\//.test(p.imageUrl||'')?p.imageUrl:'');
   const o=capSplit(raw).slice(0,6).map(capTags).filter(x=>x.t);
   if(!o.length)throw new Error('No captions came back');
   return o;
@@ -3618,6 +3642,7 @@ function pfBody1(p){
   const cats=Object.entries(bankData()),cat=pfCatOf(p),tpl=cat&&(libOv[cat.canvas]||{}).tplImg,e=cat&&libList(true).find(x=>x.id===cat.canvas),unused=cat?(cat.items||[]).filter(x=>!x.used).length:0;
   const words=pfWordsOf(p);
   return `<div class="f"><label>Make it with</label><select onchange="pfCatSet(this.value)"><option value="">Pick a Content Bank category</option>${cats.map(([c,v])=>`<option value="${esc(c)}" ${pfCatId(p)===c?'selected':''}>${esc(v.name)}</option>`).join('')}</select></div>
+  <div class="tools" style="margin:-4px 0 12px"><button class="btn btn-g" data-act="pflopen">Browse all ideas and ready images</button></div>
   ${cat?`<div style="display:flex;gap:12px;align-items:center;margin:0 0 12px">${tpl?`<img src="${esc(tpl)}" alt="" data-act="tplview" data-arg="${esc(cat.canvas)}" title="Click to see it bigger" style="width:72px;aspect-ratio:4/5;object-fit:cover;border-radius:8px;border:1px solid var(--border2);cursor:pointer"/>`:''}<div><b style="font-weight:600">${esc(e?e.name:'No template')}</b><div class="meta" style="margin:2px 0 0">${tpl?'The AI starts from this picture.':'This template has no example picture yet. Add one under Templates.'} ${unused} unused idea${unused===1?'':'s'} in ${esc(cat.name)}.</div></div></div>`:''}
   <div class="f"><label>Words on the image</label><textarea id="pf-words" style="min-height:90px" onchange="pfCapEdit('imageText',this.value)">${esc(words)}</textarea><div class="meta" style="margin:4px 0 0">Leave it empty and Clio uses the next unused idea from the bank, or thinks up a new one.</div></div>
   ${pfErr?`<div class="banner err" style="margin:0 0 10px">${esc(pfErr)}</div>`:''}
@@ -3629,7 +3654,7 @@ function pfBody2(p){
   const st=invMatch({bankRef:p.bankRef||'',type:p.type}),n=st?stockOf(st[0]).ready.length:0;
   return `${u?`<div style="display:flex;justify-content:center;margin:0 0 12px"><div style="width:min(100%,360px);aspect-ratio:4/5;border-radius:14px;overflow:hidden;border:1px solid var(--border2);background:#0b0b0b;display:flex;align-items:center;justify-content:center"><img src="${esc(u)}" alt="" style="max-width:100%;max-height:100%;object-fit:contain;display:block"/></div></div>`:'<div class="empty">No image yet. Go back to step 1 and press Make the image.</div>'}
   ${p.imgOk?'<div class="meta" style="margin:0 0 8px;color:#6fcf8f">You approved this image.</div>':''}
-  <div class="tools" style="margin:0 0 10px"><button class="btn btn-p" data-act="pfapprove" ${u?'':'disabled style="opacity:.4"'}>${p.imgOk?'Next: caption →':'Approve this image'}</button><button class="btn btn-g" data-act="pfmake">Make a new one</button><button class="btn btn-g" data-act="pfstep" data-arg="1">Change the prompt</button></div>
+  <div class="tools" style="margin:0 0 10px"><button class="btn btn-p" data-act="pfapprove" ${u?'':'disabled style="opacity:.4"'}>${p.imgOk?'Next: caption →':'Approve this image'}</button><button class="btn btn-g" data-act="pfmake">Make a new one</button><button class="btn btn-g" data-act="pfdl" ${u?'':'disabled style="opacity:.4"'}>Download image</button><button class="btn btn-g" data-act="pfstep" data-arg="1">Change the prompt</button></div>
   ${pfOther(p)}`;
 }
 function pfOther(p){
@@ -3642,7 +3667,7 @@ function pfBody3(p){
   return `<div class="meta" style="margin:0 0 8px">Pick one. The button puts it in the caption (with its hashtags) and copies it.</div>
   ${L.length?L.map((o,i)=>{const on=(p.caption||'').trim()===o.t;return `<div style="border:1px solid ${on?'var(--gold)':'var(--border)'};border-radius:12px;padding:10px;margin:0 0 8px;background:var(--surface2)"><div class="meta" style="margin:0 0 4px;color:${o.src==='Sabine'?'#4fa3e0':'var(--gold2)'}">${o.src==='Sabine'?'Sabine':'AI'} · option ${i+1}</div><div style="white-space:pre-wrap;font-size:14px;line-height:1.55">${esc(o.t)}</div><div class="tools" style="margin:8px 0 0"><button class="btn ${on?'btn-g':'btn-p'}" data-act="pfuse" data-arg="${i}">${on?'✓ In the caption':'Use this one'}</button></div></div>`;}).join(''):'<div class="empty" style="padding:1rem 0">No options yet.</div>'}
   ${c&&c.note?`<div class="meta" style="margin:0 0 8px">Note from Sabine: ${esc(c.note)}</div>`:''}
-  <div class="tools" style="margin:0 0 12px"><button class="btn btn-g" data-act="pfwrite">${L.some(o=>o.src==='AI')?'Write more options with AI':'Write options with AI'}</button></div>
+  <div class="tools" style="margin:0 0 12px"><button class="btn btn-g" data-act="pfwrite">${L.some(o=>o.src==='AI')?'Write more options with AI':'Write options with AI'}</button><button class="btn btn-g" data-act="pfcprompt">See the prompt</button></div>
   <div class="f"><label>Caption for this post</label><textarea style="min-height:110px" onchange="pfCapEdit('caption',this.value)">${esc(p.caption||'')}</textarea></div>
   <div class="f"><label>Hashtags (Instagram only)</label><textarea style="min-height:50px" onchange="pfCapEdit('hashtags',this.value)">${esc(p.hashtags||'')}</textarea></div>
   <div class="tools" style="margin:0"><button class="btn btn-p" data-act="pfstep" data-arg="4" ${(p.caption||'').trim()?'':'disabled style="opacity:.4"'}>Next: Buffer →</button></div>`;
@@ -3756,6 +3781,15 @@ async function pfAct(a,arg){
   const p=pfP();
   if(a==='pfclose'){pfClose();return;}
   if(a==='pfpclose'){$('pfp').classList.remove('show');return;}
+  if(a==='pflclose'){$('pfl').classList.remove('show');return;}
+  if(a==='pflopen'){pflOpen();return;}
+  if(a==='pflcat'){pfl.cat=arg;pflRender();return;}
+  if(a==='pflidea'){pfl.sel=pfl.sel===arg?'':arg;pflRender();return;}
+  if(a==='pflimg'){pfl.img=pfl.img===arg?'':arg;pflRender();return;}
+  if(a==='pflgo'){pflGo();return;}
+  if(a==='pfdl'){pfDownload();return;}
+  if(a==='pfcprompt'){pfcpRender();$('pfp').classList.add('show');return;}
+  if(a==='pfcpreset'){await saveLib('settings',{capOpt:''},true);pfcpRender();return;}
   if(a==='pfopen'){$('pfw').classList.remove('show');pfOpen(arg);return;}
   if(!p&&!/^pfw/.test(a))return;
   if(a==='pfstep'){pfStep=+arg;pfRender();return;}
@@ -3796,8 +3830,70 @@ function pfwRender(){
   ${list.length?list.map(p=>{const w=why(p);return `<div class="schi" data-act="pfopen" data-arg="${esc(p.id)}"><div style="flex:1;min-width:0"><b style="font-weight:600;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.title)}</b><div class="meta" style="margin:2px 0 0">${esc(fmt(p.date))} · ${esc(TYPES[p.type]?TYPES[p.type].l:p.type)}</div></div><span class="meta" style="margin:0;color:${w[1]}">${w[0]}</span></div>`;}).join(''):'<div class="empty">No posts this week. Add some to the calendar first.</div>'}
   <div class="acts"><button class="btn btn-g" data-act="pfwclose">Close</button><div class="sp"></div><button class="btn btn-p" data-act="pfwgo" ${n&&!fillBusy?'':'disabled style="opacity:.4"'}>${fillBusy?'Creating…':n?'Create '+n+' post'+(n>1?'s':''):'Nothing to create'}</button></div>`;
 }
-['pf','pfp','pfw'].forEach(id=>{const el=$(id);
+['pf','pfp','pfw','pfl'].forEach(id=>{const el=$(id);
   el.addEventListener('click',e=>{if(e.target===el){if(id==='pf')pfClose();else el.classList.remove('show');return;}const a=e.target.closest('[data-act]');if(a){if(a.tagName==='A')e.preventDefault();act(a.dataset.act,a.dataset.arg);}});});
+/* ── POST FLOW, part 2: idea and image library, caption prompt, download ── */
+let pfl={sel:'',img:'',q:'',cat:'all',used:false};
+function pflOpen(){pfl={sel:'',img:'',q:'',cat:'all',used:false};pflRender();$('pfl').classList.add('show');}
+function pflBox(on){return `<span style="flex-shrink:0;width:22px;height:22px;border:2px solid var(--gold);border-radius:6px;display:inline-flex;align-items:center;justify-content:center;background:${on?'var(--gold)':'transparent'};color:#1a1208;font-weight:700">${on?'✓':''}</span>`;}
+function pflList(){
+  const q=pfl.q.trim().toLowerCase(),cats=Object.entries(bankData()),out=[];
+  const inv=Object.entries(invItems()).map(([id,v])=>({id,name:v.name||'Untitled',ready:stockOf(id).ready.filter(i=>!q||String(i.n||'').toLowerCase().includes(q)||String(v.name||'').toLowerCase().includes(q))})).filter(x=>x.ready.length);
+  if(pfl.cat==='all'||pfl.cat==='_img'){
+    out.push(`<div class="sechd" style="margin:6px 0 10px"><span class="st" style="font-size:1.2rem">Ready images</span><span class="sn">${inv.reduce((n,x)=>n+x.ready.length,0)}</span></div>`);
+    out.push(inv.length?inv.map(x=>`<div class="meta" style="margin:8px 0 4px;color:var(--gold2)">${esc(x.name)} · ${x.ready.length} ready</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-bottom:10px">${x.ready.map(i=>{const on=pfl.img===x.id+'|'+i.id;return `<div data-act="pflimg" data-arg="${esc(x.id)}|${esc(i.id)}" style="cursor:pointer;position:relative;border:2px solid ${on?'var(--gold)':'var(--border)'};border-radius:10px;overflow:hidden;background:var(--surface3)"><img src="${esc(i.t||'')}" alt="" style="width:100%;aspect-ratio:4/5;object-fit:cover;display:block"/><div style="position:absolute;top:5px;left:5px">${pflBox(on)}</div><div class="meta" style="margin:0;padding:4px 6px;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(i.n||'')}</div></div>`;}).join('')}</div>`).join(''):'<div class="meta" style="margin:0 0 10px">No ready images in the inventory yet. Add them in Templates, By use, under a category.</div>');
+  }
+  if(pfl.cat!=='_img'){
+    cats.filter(([c])=>pfl.cat==='all'||pfl.cat===c).forEach(([c,v])=>{
+      const its=(v.items||[]).filter(x=>(pfl.used||!x.used)&&(!q||String(x.t).toLowerCase().includes(q)||v.name.toLowerCase().includes(q)));
+      if(!its.length&&pfl.cat==='all')return;
+      out.push(`<div class="sechd" style="margin:14px 0 8px"><span class="st" style="font-size:1.2rem">${esc(v.name)}</span><span class="sn">${its.length} idea${its.length===1?'':'s'}</span></div>`);
+      out.push(its.length?its.map(x=>{const on=pfl.sel===c+'|'+x.id;return `<div class="schi ${on?'on':''}" data-act="pflidea" data-arg="${esc(c)}|${esc(x.id)}" style="gap:10px;align-items:flex-start">${pflBox(on)}<div style="flex:1;min-width:0;white-space:pre-wrap;${x.used?'opacity:.55':''}">${esc(x.t)}${x.used?' <span class="meta" style="margin:0">(used)</span>':''}</div></div>`;}).join(''):'<div class="meta" style="margin:0 0 8px">No ideas here.</div>');
+    });
+  }
+  return out.join('')||'<div class="empty">Nothing matches.</div>';
+}
+function pflRender(){
+  const box=$('pfl-box');if(!box)return;
+  const cats=Object.entries(bankData()),selTxt=pfl.sel?((bankFind(pfl.sel)||{item:{}}).item.t||''):'',nImg=Object.keys(invItems()).reduce((n,id)=>n+stockOf(id).ready.length,0);
+  const pill=(k,l,n)=>`<button class="chip ${pfl.cat===k?'on':''}" data-act="pflcat" data-arg="${esc(k)}">${esc(l)}${n!==undefined?' ('+n+')':''}</button>`;
+  box.innerHTML=`<div style="padding:16px 18px 8px"><div style="display:flex;align-items:center;gap:10px"><h3 style="margin:0;flex:1">Pick an idea or a ready image</h3><button class="btn btn-g" data-act="pflclose">Close</button></div>
+    <div class="meta" style="margin:6px 0 8px">Tick one. An idea goes into "Words on the image" (and sets the category). A ready image becomes this post's image.</div>
+    <input type="search" id="pfl-q" value="${esc(pfl.q)}" oninput="pflQ(this.value)" autocomplete="off" class="qbox" style="margin:0 0 8px"/>
+    <div class="bar" style="margin:0 0 4px">${pill('all','Everything')}${pill('_img','Ready images',nImg)}${cats.map(([c,v])=>pill(c,v.name,(v.items||[]).filter(x=>!x.used).length)).join('')}</div>
+    <label style="font-size:13px;color:var(--text2);display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" ${pfl.used?'checked':''} onchange="pflUsed(this.checked)" style="width:16px;height:16px"/> Show used ideas too</label></div>
+    <div id="pfl-list" style="flex:1;overflow-y:auto;padding:4px 18px 12px">${pflList()}</div>
+    <div style="border-top:1px solid var(--border2);padding:12px 18px;display:flex;gap:10px;align-items:center;background:var(--surface)"><div class="meta" style="margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${pfl.sel||pfl.img?'Chosen: '+esc([selTxt?'"'+selTxt.slice(0,60)+'"':'',pfl.img?'a ready image':''].filter(Boolean).join(' + ')):'Nothing chosen yet'}</div><button class="btn btn-g" data-act="pflclose">Cancel</button><button class="btn btn-p" data-act="pflgo" ${pfl.sel||pfl.img?'':'disabled style="opacity:.4"'}>Select</button></div>`;
+}
+function pflQ(v){pfl.q=v;const el=$('pfl-list');if(el)el.innerHTML=pflList();}
+function pflUsed(v){pfl.used=!!v;pflRender();}
+async function pflGo(){
+  const p=pfP();if(!p)return;
+  if(pfl.sel){const h=bankFind(pfl.sel);if(h)await persist({...p,bankCat:h.c,bankRef:pfl.sel,imageText:h.item.t});}
+  if(pfl.img){const[iid,sid]=pfl.img.split('|'),x=stockOf(iid).ready.find(y=>y.id===sid),q=pfP();if(x&&q){await persist({...q,stk:{id:x.id,n:x.n,t:x.t},imageUrl:'',imgOk:false});await stockMarkUsed(x.id,q.id);}}
+  $('pfl').classList.remove('show');pfRender();toast(pfl.img&&!pfl.sel?'Image attached. See step 2':'Added to the words on the image');
+}
+async function pfDownload(){
+  const p=pfP();if(!p)return;const u=(p.imageUrl||'').trim();
+  if(!u){toast(p.stk?'This is only a small preview from your stock. The full file is on your computer: '+p.stk.n:'No image yet');return;}
+  try{toast('Downloading…');const r=await fetch(u,{mode:'cors'});if(!r.ok)throw new Error('Error '+r.status);const b=await r.blob();
+    const base=(aiPlain(pfWordsOf(p)||p.title).slice(0,40).replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'')||'post').toLowerCase(),a=document.createElement('a');
+    a.href=URL.createObjectURL(b);a.download='clio-'+base+'-'+p.date+'.'+((b.type||'').includes('png')?'png':'jpg');document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);
+  }catch(e){toast('Could not download: '+e.message);}
+}
+/* The caption prompt, in the small pop-up */
+function pfcpRender(){
+  const p=pfP(),box=$('pfp-box');if(!p||!box)return;const cat=pfCatOf(p)||{};
+  box.innerHTML=`<h3 style="margin:0 0 8px">What the caption AI is told</h3>
+  <div class="f"><label>Caption rules (your voice, used for every caption)</label><textarea style="min-height:150px" onchange="pfCapRules(this.value)">${esc(capRules())}</textarea></div>
+  ${cat.name?`<div class="f"><label>Extra for ${esc(cat.name)} posts</label><textarea style="min-height:60px" onchange="pfCapExtra(this.value)">${esc(cat.capPrompt||'')}</textarea></div>`:''}
+  <div class="f"><label>How the options are asked for (this is where the hashtags come from)</label><textarea style="min-height:120px" onchange="pfCapOpt(this.value)">${esc(capOptRules())}</textarea><div class="tools" style="margin:6px 0 0"><button class="btn btn-g" data-act="pfcpreset">Reset this box to the original</button></div></div>
+  <div class="meta" style="margin:0">Also sent each time: the post type and date, the words on the image, the instructions the image was made from, and the image itself.</div>
+  <div class="acts"><div class="sp"></div><button class="btn btn-p" data-act="pfpclose">Done</button></div>`;
+}
+async function pfCapRules(v){await saveLib('settings',{capRules:v.trim()===DEFAULT_CAP_RULES.trim()?'':v},true);}
+async function pfCapExtra(v){const p=pfP(),c=p&&pfCatId(p);if(!c)return;const cats=bankData();if(!cats[c])return;cats[c].capPrompt=v;await saveLib('bank',{cats},true);}
+async function pfCapOpt(v){await saveLib('settings',{capOpt:v.trim()===DEFAULT_CAPOPT.trim()?'':v},true);}
 function invLow(){return Object.entries(invItems()).map(([id,v])=>[id,{...v,count:invN(id,v)}]).filter(([,v])=>(+v.low||0)>0&&(+v.count||0)<=(+v.low||0));}
 function vInventory(){$('view').innerHTML=head('Inventory','Stock of finished posts.')+invHtml();}
 function invHtml(){
@@ -3875,7 +3971,7 @@ function exportBuffer(){
   toast(`Instagram ${ig.length} · Facebook ${fb.length}`+(noCap?` · ${noCap} skipped (no caption)`:'')+(igNoImg?` · ${igNoImg} Instagram posts need an image`:''));
 }
 
-window.imgTextPick=imgTextPick;window.embCopyCur=f=>embCopy(editingId,f);window.embUse=embUse;window.closeEdit=closeEdit;window.saveEdit=saveEdit;window.addSlide=addSlide;window.delPost=delPost;window.encore=encore;window.muse=muse;window.libSaveEdit=libSaveEdit;window.ledRule=ledRule;window.libHide=libHide;window.addTags=addTags;window.setWin=setWin;window.tw=null;Object.defineProperty(window,'tw',{get:()=>tw,set:v=>{tw=v;}});Object.defineProperty(window,'twKey',{get:()=>twKey});window.twPick=twPick;window.twAdd=twAdd;window.twDelTask=twDelTask;window.twMove=twMove;window.twNewSet=twNewSet;window.twDelSet=twDelSet;window.twSave=twSave;window.libUpload=libUpload;window.aiCaption=aiCaption;window.capPrompt=capPrompt;window.openGfx=openGfx;window.gfxPick=gfxPick;window.gfxSaveBg=gfxSaveBg;window.gfxUse=gfxUse;window.uploadImg=uploadImg;window.imgPrev=imgPrev;window.autoFillSet=autoFillSet;window.pfCatSet=pfCatSet;window.pfCapEdit=pfCapEdit;window.pfFile=pfFile;window.pfSend=pfSend;window.pfCatPrompt=pfCatPrompt;window.pfExtra=pfExtra;window.pfFromEdit=pfFromEdit;window.schWords=schWords;window.mkOpen=mkOpen;window.mkPickBg=mkPickBg;window.mkFinish=mkFinish;window.mkSaveLayout=mkSaveLayout;window.bufLoad=bufLoad;window.bufSaveCfg=bufSaveCfg;window.bufSend=bufSend;window.bufGo=bufGo;window.brSet=brSet;window.simSet=simSet;window.simPat=simPat;window.brV=brV;window.render=render;window.stockPick=stockPick;window.stockUseNext=stockUseNext;window.stockClear=stockClear;['f-bank','f-type'].forEach(i=>{const e=document.getElementById(i);if(e)e.addEventListener('change',stockForm);});
+window.imgTextPick=imgTextPick;window.embCopyCur=f=>embCopy(editingId,f);window.embUse=embUse;window.closeEdit=closeEdit;window.saveEdit=saveEdit;window.addSlide=addSlide;window.delPost=delPost;window.encore=encore;window.muse=muse;window.libSaveEdit=libSaveEdit;window.ledRule=ledRule;window.libHide=libHide;window.addTags=addTags;window.setWin=setWin;window.tw=null;Object.defineProperty(window,'tw',{get:()=>tw,set:v=>{tw=v;}});Object.defineProperty(window,'twKey',{get:()=>twKey});window.twPick=twPick;window.twAdd=twAdd;window.twDelTask=twDelTask;window.twMove=twMove;window.twNewSet=twNewSet;window.twDelSet=twDelSet;window.twSave=twSave;window.libUpload=libUpload;window.aiCaption=aiCaption;window.capPrompt=capPrompt;window.openGfx=openGfx;window.gfxPick=gfxPick;window.gfxSaveBg=gfxSaveBg;window.gfxUse=gfxUse;window.uploadImg=uploadImg;window.imgPrev=imgPrev;window.autoFillSet=autoFillSet;window.pfCatSet=pfCatSet;window.pflQ=pflQ;window.pflUsed=pflUsed;window.pfCapRules=pfCapRules;window.pfCapExtra=pfCapExtra;window.pfCapOpt=pfCapOpt;window.pfCapEdit=pfCapEdit;window.pfFile=pfFile;window.pfSend=pfSend;window.pfCatPrompt=pfCatPrompt;window.pfExtra=pfExtra;window.pfFromEdit=pfFromEdit;window.schWords=schWords;window.mkOpen=mkOpen;window.mkPickBg=mkPickBg;window.mkFinish=mkFinish;window.mkSaveLayout=mkSaveLayout;window.bufLoad=bufLoad;window.bufSaveCfg=bufSaveCfg;window.bufSend=bufSend;window.bufGo=bufGo;window.brSet=brSet;window.simSet=simSet;window.simPat=simPat;window.brV=brV;window.render=render;window.stockPick=stockPick;window.stockUseNext=stockUseNext;window.stockClear=stockClear;['f-bank','f-type'].forEach(i=>{const e=document.getElementById(i);if(e)e.addEventListener('change',stockForm);});
 window.addEventListener('hashchange',()=>{let h=location.hash.slice(1);if(['library','bank','cadence','inventory'].includes(h)){location.hash='templates';return;}if((TABS.some(t=>t[0]===h)||h==='events')&&h!==tab){editing=false;tab=h;render();}});
 applyTheme(document.documentElement.getAttribute('data-theme')||'dark');
 init();
