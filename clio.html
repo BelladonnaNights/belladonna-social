@@ -182,6 +182,8 @@ input.qbox:focus{border-color:var(--gold)!important;box-shadow:0 0 0 3px var(--g
 .sechd .st{font-family:var(--display);letter-spacing:.1em;text-transform:uppercase;font-size:1.9rem;color:var(--gold);line-height:1.1}
 .sechd .sn{font-size:.9rem;color:var(--text3)}
 .sechd .sp{flex:1}
+.cardhd{display:flex;align-items:baseline;gap:10px;margin:22px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--border-gold);cursor:pointer;font-family:var(--display);letter-spacing:.08em;text-transform:uppercase;font-size:1.35rem;color:var(--gold);line-height:1.15}
+.cardhd .cn{font-family:var(--font);letter-spacing:0;text-transform:none;font-size:.85rem;color:var(--text3)}
 .ibtn{width:30px;height:30px;border-radius:50%;border:1px solid var(--border);background:none;color:var(--text3);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;opacity:.6;transition:all .15s}
 .ibtn:hover:not([disabled]){opacity:1;border-color:var(--gold);color:var(--gold)}
 .ibtn[disabled]{opacity:.2;cursor:default}
@@ -785,7 +787,7 @@ function nightLines(from,to,perDate){
 
 /* ── SHELL ── */
 function resetFolds(){
-  libOv.tplui={...(libOv.tplui||{}),open:{},gopen:{},invOpen:{},secOpen:{},bkUsed:{},crOpen:{},stockOpen:{},liveOpen:{},setOpen:false,emSec:false,emRows:{}};
+  libOv.tplui={...(libOv.tplui||{}),open:{},gopen:{},invOpen:{},secOpen:{},bkUsed:{},crOpen:{},stockOpen:{},liveOpen:{},cardOpen:{},setOpen:false,emSec:false,emRows:{}};
   if(libOv.bank)libOv.bank={...libOv.bank,open:{}};
 }
 function secOpenNow(k){return tplDue||tplQ.trim()!==''||!!(((libOv.tplui||{}).secOpen)||{})[k];}
@@ -1604,6 +1606,7 @@ function act(a,arg){
   else if(a==='tsvenues'){tsAdd([...new Set(gigs.filter(isPublicGig).map(g=>g.venue).filter(Boolean))],'venue');}
   else if(a==='bufsync')syncBuffer(false);
   else if(/^iv(new|del|adj|add|make|fold|track)$/.test(a))ivAct(a,arg);
+  else if(a==='cfold'){const o={...((libOv.tplui||{}).cardOpen||{})};if(o[arg])delete o[arg];else o[arg]=true;saveLib('tplui',{cardOpen:o},true).then(render);}
   else if(a==='crfold'){const o={...((libOv.tplui||{}).crOpen||{})};if(o[arg])delete o[arg];else o[arg]=true;saveLib('tplui',{crOpen:o},true).then(render);}
   else if(a==='crfill'){const cats=bankData();if(!cats[arg])return;if((cats[arg].imgPrompt||'').trim()&&!confirm('Replace what is in the image prompt box with the main prompt?'))return;cats[arg].imgPrompt=bankPrompt();saveBank(cats);}
   else if(a==='echopull')pullMetrics();
@@ -2579,16 +2582,16 @@ function mdAct(el){
   else if(a==='bkresetbp'){$('bkbp').value=DEFAULT_BRAIN;brainPromptSave('');}
   else if(a==='bkcopyb'){
     const v=bankData()[arg]||{},cv=libList(true).find(x=>x.id===v.canvas);
-    const notes=($('bkx-'+arg)?document.querySelector('[data-bx="'+arg+'|notes"]').value:'').trim(),ex=$('bkx-'+arg).value.trim();
     const bank=(v.items||[]).map(x=>x.t).join('\n');
-    copyTxt($('bkbp').value.trim()+'\n\nCATEGORY: '+(v.name||'')+(v.badge?'\nBADGE ON THE GRAPHIC: '+v.badge:'')+(cv?'\nTEMPLATE LOOK: '+cv.name:'')+'\n\nMY NOTES FOR THIS CATEGORY:\n'+(notes||'(none)')+'\n\nEXAMPLES AND POSTS I HAVE ALREADY USED:\n'+(ex||'(none yet)')+'\n\nALREADY IN MY BANK (do not repeat these):\n'+(bank||'(empty)'));
+    copyTxt(brainPrompt().trim()+'\n\nCATEGORY: '+(v.name||'')+(v.badge?'\nBADGE ON THE GRAPHIC: '+v.badge:'')+(cv?'\nTEMPLATE LOOK: '+cv.name:'')+'\n\nMY NOTES FOR THIS CATEGORY:\n'+((v.notes||'').trim()||'(none)')+'\n\nEXAMPLES AND POSTS I HAVE ALREADY USED:\n'+((v.examples||'').trim()||'(none yet)')+'\n\nALREADY IN MY BANK (do not repeat these):\n'+(bank||'(empty)')+'\n\nJust give me the ideas as plain text lines. Do not make any images.');
+    toast('Copied. Paste it into ChatGPT, then paste the ideas into Idea inventory.');
   }
   else if(a==='igreset'){$('igsafe').value=DEFAULT_IG_SAFE;igSave('');}
   else if(a==='bkresetp'){$('bkmp').value=DEFAULT_MUSE;bankPromptSave('');}
   else if(a==='bkcopyq'){
     const q=($('bkq-'+arg).value||'').trim();if(!q){toast('Add some posts to Make now first');return;}
     const v=bankData()[arg]||{},cv=libList(true).find(x=>x.id===v.canvas);
-    copyTxt(withSafe($('bkmp').value.trim()+'\n\n'+(cv?'TEMPLATE LOOK: '+cv.name+' (attach your saved example image from Library)\n':'')+(v.badge?'TOP BADGE TEXT: '+v.badge+'\n':'')+'\nNOTES FOR THIS CATEGORY:\n'+((v.pnotes||'').trim()?v.pnotes.trim()+'\n\n':'')+catLive(arg)+'\n\nPOSTS TO MAKE (one PNG each, carousels where there are [brackets]):\n'+q));
+    copyTxt(withSafe(bankPrompt().trim()+'\n\n'+(cv?'TEMPLATE LOOK: '+cv.name+' (attach your saved example image from Library)\n':'')+(v.badge?'TOP BADGE TEXT: '+v.badge+'\n':'')+'\nNOTES FOR THIS CATEGORY:\n'+((v.pnotes||'').trim()?v.pnotes.trim()+'\n\n':'')+catLive(arg)+'\n\nPOSTS TO MAKE (one PNG each, carousels where there are [brackets]):\n'+q));
     bankCommit(arg,q);
   }
 }
@@ -2864,35 +2867,33 @@ function tplLookHtml(t){
 function bankCatHtml(c,v){
   const simple=catSimple(v),mode=catMode(v);
   const its=v.items||[],un=its.filter(x=>!x.used).length;
-  const open=!!((libOv.bank||{}).open||{})[c],qn=(v.queue||'').split('\n').filter(x=>x.trim()).length;
-  return `<div class="card" style="margin:6px 0;background:var(--surface2)"><div data-act="bkfold" data-arg="${c}" style="cursor:pointer;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="color:var(--gold2);width:14px">${open?'▾':'▸'}</span><b style="font-weight:600">${esc(v.name)}</b>${pillarTag(c,v)}${v.badge?`<span class="nick">${esc(v.badge)}</span>`:''}${v.silenced?'<span class="nick" style="color:var(--rose)">Paused / Retired</span>':''}<span class="has" style="display:inline;margin-left:auto">${un} unused ideas${(()=>{const iv=Object.values(invItems()).find(x=>x.cat===c);return iv?' · '+(+iv.count||0)+' in inventory':'';})()}${qn?' · '+qn+' in Make now':''}</span></div>
-    ${open?`<div style="margin-top:10px"><div class="tools" style="margin:0 0 8px"><button class="btn ${v.silenced?'btn-p':'btn-g'}" data-act="bkpause" data-arg="${c}">${v.silenced?'Resume this category':'Pause / Retire this category'}</button></div><div class="f2"><div class="f"><label>Category name</label><input type="text" data-bk="${c}" data-f="name" value="${esc(v.name)}"/></div><div class="f"><label>Template look</label><select data-bk="${c}" data-f="canvas"><option value="">No template</option>${tplList().map(x=>`<option value="${x.id}" ${v.canvas===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
+  const open=!!((libOv.bank||{}).open||{})[c];
+  const iv=Object.entries(invItems()).find(([,x])=>x.cat===c),imgN=iv?invN(iv[0],iv[1]):null,imgLow=iv?(imgN<=(+iv[1].low||0)):false;
+  const chip=(l,n,low)=>`<span class="nick" style="font-size:11px;padding:3px 9px;border:1px solid ${low?'var(--rose)':'var(--border-gold)'};border-radius:10px;${low?'color:var(--rose)':''}">${l} ${n}</span>`;
+  const sec=(k,title,note,inner)=>{const o=!!((libOv.tplui||{}).cardOpen||{})[c+'|'+k];return `<div class="cardhd" data-act="cfold" data-arg="${c}|${k}"><span style="width:18px">${o?'▾':'▸'}</span>${title}${note?`<span class="cn">${note}</span>`:''}</div><div style="display:${o?'block':'none'}">${inner}</div>`;};
+  const makeNow=`${mode==='night'?`<div class="bar" style="margin:0 0 8px">${bankRangeHtml()}</div>${missingCities().length?`<div class="meta" style="color:var(--rose);margin:0 0 6px">No city set for: ${missingCities().map(esc).join(', ')}. Add them in the Prompts &amp; settings tab.</div>`:''}`:''}
+    <div class="f"><label>Make now (the ideas you want made into images this time)</label><textarea id="bkq-${c}" data-bx="${c}|queue" style="min-height:90px">${esc(v.queue||'')}</textarea>
+      <div class="tools" style="margin:6px 0 0"><button class="btn btn-gold" data-md="bkcopyb" data-arg="${c}">Get Inventory Ideas</button><button class="btn btn-gold" data-md="bkcopyq" data-arg="${c}">Make Prompt + These</button><button class="btn btn-g" data-md="bkcopyqo" data-arg="${c}">Copy Just These</button><button class="btn btn-g" data-md="bkqback" data-arg="${c}">Put Back in Bank</button><button class="btn btn-g" data-md="bkqclear" data-arg="${c}">Clear</button></div>
+      <div class="meta" style="margin:6px 0 0">Get Inventory Ideas copies a prompt that asks AI for new ideas for the idea inventory. It does not make images. Make Prompt + These copies the prompt that makes images from the ideas in the box above. Press + next to an idea in the Idea inventory to put it in the box.</div></div>`;
+  const ideas=`${bankItemsHtml(c,its)}
+    ${simple?'':`<div class="f" style="margin-top:8px"><label>Add ideas (one per line)</label><textarea id="bkadd-${c}" style="min-height:60px"></textarea>
+      <div class="tools" style="margin:6px 0 0"><button class="btn btn-g" data-act="bkadd" data-arg="${c}">Add to idea inventory</button></div></div>`}
+    <div class="f"><label>Notes (sent with Get Inventory Ideas)</label><textarea data-bx="${c}|notes" style="min-height:70px">${esc(v.notes||'')}</textarea></div>
+    ${simple?'':`<div class="f"><label>Examples you like (sent with Get Inventory Ideas)</label><textarea id="bkx-${c}" data-bx="${c}|examples" style="min-height:90px">${esc(v.examples||'')}</textarea></div>`}`;
+  return `<div class="card" style="margin:6px 0;background:var(--surface2)"><div data-act="bkfold" data-arg="${c}" style="cursor:pointer;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="color:var(--gold2);width:14px">${open?'▾':'▸'}</span><b style="font-weight:600">${esc(v.name)}</b>${pillarTag(c,v)}${v.badge?`<span class="nick">${esc(v.badge)}</span>`:''}${v.silenced?'<span class="nick" style="color:var(--rose)">Paused / Retired</span>':''}<span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">${chip('Ideas',un,un<=5)}${chip('Images',imgN===null?'not tracked':imgN,imgN!==null&&imgLow)}</span></div>
+    ${open?`<div style="margin-top:10px">${pillarSelect(c,v)}<div class="f2"><div class="f"><label>Category name</label><input type="text" data-bk="${c}" data-f="name" value="${esc(v.name)}"/></div><div class="f"><label>Template look</label><select data-bk="${c}" data-f="canvas"><option value="">No template</option>${tplList().map(x=>`<option value="${x.id}" ${v.canvas===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
       ${(v.alts||[]).map((a,i)=>`<div style="display:flex;gap:6px;margin-top:6px"><select data-bkalt="${c}|${i}" style="flex:1"><option value="">Pick a template</option>${tplList().map(x=>`<option value="${x.id}" ${a===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select><button class="btn btn-d" data-act="bkaltdel" data-arg="${c}|${i}" style="padding:4px 10px">×</button></div>`).join('')}
       <div class="tools" style="margin:6px 0 0"><button class="btn btn-g" data-act="bkaltadd" data-arg="${c}">+ Add another template look</button></div></div></div>
-    ${simple?'':`<div class="f"><label>Badge on the template</label><input type="text" data-bk="${c}" data-f="badge" value="${esc(v.badge||'')}"/></div>
-`}    <div class="f"><label>Prompt notes (added to "Copy prompt + these" for this category)</label><textarea data-bx="${c}|pnotes" style="min-height:70px" placeholder="Extra instructions this category always needs, e.g. Two sentences per post: sentence one goes on the top of the PNG, sentence two goes on the bottom.">${esc(v.pnotes||'')}</textarea>
-      <div class="tools" style="margin:6px 0 0"><button class="btn btn-gold" data-md="bkcopypn" data-arg="${c}">Copy prompt notes</button></div>
-      <div data-act="livefold" data-arg="${c}" style="cursor:pointer;color:var(--gold2);font-size:13px;margin-top:10px"><span style="display:inline-block;width:14px">${((libOv.tplui||{}).liveOpen||{})[c]?'▾':'▸'}</span>Live details from HQ (added automatically to the prompt notes when you copy)</div>
-      ${mode==='night'?`<div class="bar" style="margin:6px 0 0">${bankRangeHtml()}</div>`:''}
-      ${((libOv.tplui||{}).liveOpen||{})[c]?`<div style="margin-top:6px">
-      <select class="mini" data-bk="${c}" data-f="detail" style="margin-bottom:6px"><option value="week" ${mode==='week'?'selected':''}>Whole week: nights, themes, big night (Weekly / Monthly graphics)</option><option value="night" ${mode==='night'?'selected':''}>One night: game, venue, time, city (Tonight stories)</option><option value="none" ${mode==='none'?'selected':''}>None</option></select>
-      ${mode==='night'&&missingCities().length?`<div class="meta" style="color:var(--rose);margin:0 0 6px">No city set for: ${missingCities().map(esc).join(', ')}. Add them under Venue cities at the bottom of this page.</div>`:''}
-      <pre style="white-space:pre-wrap;font-family:var(--font);font-size:12px;line-height:1.5;color:var(--text2);background:var(--surface3);border:1px solid var(--border);border-radius:var(--radius);padding:8px 10px;margin:0">${esc(catLive(c)||'(none)')}</pre></div>`:''}</div>
-    ${createBox(c,v)}
-    ${pillarSelect(c,v)}
-    ${catInvHtml(c)}
-    <div class="f"><label>Make now (what you want made this time)</label><textarea id="bkq-${c}" data-bx="${c}|queue" style="min-height:90px" placeholder="Press + next to a saved line below, or type here">${esc(v.queue||'')}</textarea>
-      <div class="tools" style="margin:6px 0 0"><button class="btn btn-gold" data-md="bkcopyq" data-arg="${c}">Copy prompt + these</button><button class="btn btn-g" data-md="bkcopyqo" data-arg="${c}">Copy just these</button><button class="btn btn-g" data-md="bkqback" data-arg="${c}">Put back in bank</button><button class="btn btn-g" data-md="bkqclear" data-arg="${c}">Clear</button></div></div>
-    <div class="meta">${un} unused ideas ready to post · <a href="#" data-act="libedit" data-arg="bk:${c}" style="color:var(--gold)">Set how often to post this</a></div>
-    ${bankItemsHtml(c,its)}
-    ${simple?'':`<div class="f" style="margin-top:8px"><label>Add (one per line)</label><textarea id="bkadd-${c}" style="min-height:60px" placeholder="Paste or type posts, one on each line"></textarea>
-      <div class="tools" style="margin:6px 0 0"><button class="btn btn-g" data-act="bkadd" data-arg="${c}">Add to bank</button></div></div>
-`}    <div class="f"><label>Notes</label><textarea data-bx="${c}|notes" style="min-height:70px" placeholder="Ideas, rules for this category, what works">${esc(v.notes||'')}</textarea></div>
-    ${simple?'':`<div class="f"><label>Used / Examples (copy this into ChatGPT for more ideas)</label><textarea id="bkx-${c}" data-bx="${c}|examples" style="min-height:90px" placeholder="Paste posts you've used or examples you like, as a paragraph or list">${esc(v.examples||'')}</textarea>
-      <div class="tools" style="margin:6px 0 0"><button class="btn btn-g" data-md="bkcopyx" data-arg="${c}">Copy</button><button class="btn btn-gold" data-md="bkcopyb" data-arg="${c}">Copy brainstorm prompt</button></div></div>
-`}    <div class="acts"><button class="btn btn-d" data-act="bkcatdel" data-arg="${c}">Delete this category</button></div>
+    <div class="f"><label>Prompt notes (added to "Make Prompt + These" for this category)</label><textarea data-bx="${c}|pnotes" style="min-height:70px">${esc(v.pnotes||'')}</textarea>
+      <div class="tools" style="margin:6px 0 0"><button class="btn btn-gold" data-md="bkcopypn" data-arg="${c}">Copy prompt notes</button></div></div>
+    ${sec('make','Make Posts from this template','',createBox(c,v))}
+    ${sec('now','Make now',qn(v)?qn(v)+' in the box':'',makeNow)}
+    ${sec('ideas','Idea inventory',un+' unused',ideas)}
+    ${sec('imgs','Image inventory',imgN===null?'not tracked':imgN+' ready',catInvHtml(c))}
+    <div class="tools" style="margin:22px 0 0;align-items:center"><button class="btn ${v.silenced?'btn-p':'btn-g'}" data-act="bkpause" data-arg="${c}">${v.silenced?'Resume this category':'Pause / Retire this category'}</button><a href="#" data-act="libedit" data-arg="bk:${c}" style="color:var(--gold)">Set how often to post this</a><div class="sp"></div><button class="btn btn-d" data-act="bkcatdel" data-arg="${c}">Delete this category</button></div>
 </div>`:''}</div>`;
 }
+function qn(v){return (v.queue||'').split('\n').filter(x=>x.trim()).length;}
 const tpOpen={};
 function tpExtra(tid){const o=(libOv[tid]||{}).prompts||{};return Object.entries(o).filter(([k,v])=>v).map(([k,v])=>({id:k,title:v.title||'Untitled',text:v.text||'',at:v.at||0})).sort((a,b)=>a.at-b.at);}
 function tpHead(tid,pid,title,open){
@@ -2979,9 +2980,8 @@ function tplScheduleHtml(){
     (hid.length?`<div class="monthh" style="font-size:1.1rem;margin:22px 0 6px">Hidden</div>`+hid.map(e=>cadRow(e,true,true)).join(''):'');
 }
 function tplSettingsHtml(){
-  const open=!!(libOv.tplui||{}).setOpen;
-  return `<div class="bar" style="margin-top:24px"><button class="btn btn-g" data-act="tset">${open?'▾':'▸'} Prompts &amp; settings</button><span class="meta" style="margin:0">Brainstorm and design prompts, tag sets, venue cities, Worker address</span></div>
-  <div style="display:${open?'block':'none'}">
+  return `<div class="meta" style="margin:0 0 10px">Brainstorm and design prompts, tag sets, venue cities and the Worker address.</div>
+  <div>
   <div class="card" style="border-color:var(--border-gold)"><div class="f" style="margin-bottom:6px"><label>How to get Instagram feed dimensions (this is added to the end of every image prompt you copy)</label><textarea id="igsafe" data-ig="1" style="min-height:260px">${esc(igSafe())}</textarea></div>
     <div class="tools" style="margin:0"><button class="btn btn-gold" data-act="igcopy">Copy prompt</button><button class="btn btn-g" data-md="igreset">Reset to the original</button></div></div>
   <div class="card" style="border-color:var(--border-gold)"><div class="f" style="margin-bottom:6px"><label>Brainstorming prompt for ChatGPT (editable: goes first when you press "Copy brainstorm prompt" on a category)</label><textarea id="bkbp" data-bbp="1" style="min-height:200px">${esc(brainPrompt())}</textarea></div>
@@ -3007,20 +3007,21 @@ function vTemplates(){
   tplGrp='all';tplDue=false;
   const view=tplViewNow(),all0=tplAll(),filt=(view==='template'||view==='use'||view==='post'),all=tplQ.trim()?all0.filter(t=>qHas(tplQ,t.name,t.nick,t.use,t.group,tplCats(t).map(([c,v])=>v.name+' '+(v.badge||'')).join(' '),tplTypes(t).map(x=>x.name).join(' '))):all0,list=(tplDue&&filt)?all.filter(tplIsDue):all;
   const chip=(k,l)=>`<button class="chip ${view===k?'on':''}" data-act="tvw" data-arg="${k}">${l}</button>`;
-  const top=`<div class="bar">${chip('template','By template')}${chip('use','By use')}${chip('post','Post view')}${chip('pillars','Pillars')}<div class="sp"></div><button class="btn btn-g" data-act="secnew">+ Add a section</button><button class="btn btn-p" data-act="tplnew">+ New template</button></div>`;
+  const top=`<div class="bar">${chip('template','By template')}${chip('use','By use')}${chip('post','Post view')}${chip('pillars','Pillars')}${chip('settings','Prompts &amp; settings')}<div class="sp"></div><button class="btn btn-g" data-act="secnew">+ Add a section</button><button class="btn btn-p" data-act="tplnew">+ New template</button></div>`;
   const hd=head('Templates','Every look, its words and how often you post it, in one place. Switch the grouping to find things your way.');
   if(view==='inventory'){$('view').innerHTML=hd+top.replace(/<button class="btn btn-p"[^>]*>\+ New template<\/button>/,'').replace(/<button class="btn btn-g" data-act="secnew">[^<]*<\/button>/,'')+invHtml();return;}
   const details=`<div class="bar"><span class="meta" style="margin:0">Details for graphics:</span>${bankRangeHtml()}<span class="meta" style="margin:0">Week</span><select class="mini" id="bkwk">${[[-1,'Last week'],[0,'This week'],[1,'Next week'],[2,'Week after next']].map(([o,l])=>`<option value="${o}" ${bankWeek===o?'selected':''}>${l} (${bankWeekLabel(o)})</option>`).join('')}</select></div>`;
   if(view==='pillars'){$('view').innerHTML=hd+top+pillarsHtml();return;}
-  if(view==='schedule'){$('view').innerHTML=hd+top+details+tplScheduleHtml()+tplSettingsHtml();return;}
+  if(view==='settings'){$('view').innerHTML=hd+top+tplSettingsHtml();return;}
+  if(view==='schedule'){$('view').innerHTML=hd+top+details+tplScheduleHtml();return;}
   if(view==='post'){
     const secs=tplSections(),tile=x=>{const u=(libOv[x.id]||{}).tplImg;return `<div class="gt" data-act="tplview" data-arg="${x.id}" style="aspect-ratio:4/5" title="${esc(x.name)}">${u?`<img src="${esc(u)}" alt="" loading="lazy" onerror="this.style.display='none'"/>`:''}<div class="gtl" style="${u?'justify-content:flex-end;background:linear-gradient(transparent 60%,rgba(0,0,0,.75));color:#fff':''}"><span>${esc(x.name)}</span>${u?'':'<span class="meta" style="margin:0">no example yet</span>'}</div></div>`;};
     const body=secs.map(g=>{const its=list.filter(e=>e.id!=='_none'&&(e.group||'Other')===g);return its.length?`<div class="sec">${esc(g)}</div><div class="ggrid" style="max-width:none">${its.map(tile).join('')}</div>`:'';}).join('');
-    $('view').innerHTML=hd+top+searchBox('tplq',tplQ,'Search templates and categories')+(body||'<div class="empty">Nothing matches.</div>')+tplSettingsHtml();return;
+    $('view').innerHTML=hd+top+searchBox('tplq',tplQ,'Search templates and categories')+(body||'<div class="empty">Nothing matches.</div>');return;
   }
   const [pills,mgmt,cards]=view==='use'?tplUseParts(list):tplTemplateParts(list);
   const empty=(tplDue&&!list.length)?'<div class="empty">Nothing is due in the next 7 days.</div>':'';
-  $('view').innerHTML=hd+top+(filt?searchBox('tplq',tplQ,'Search templates and categories'):'')+mgmt+details+cards+(tplQ.trim()&&!list.length?'<div class="empty">Nothing matches.</div>':'')+empty+tplSettingsHtml();
+  $('view').innerHTML=hd+top+(filt?searchBox('tplq',tplQ,'Search templates and categories'):'')+mgmt+details+cards+(tplQ.trim()&&!list.length?'<div class="empty">Nothing matches.</div>':'')+empty;
 }
 /* ═══ INVENTORY: how many ready-to-post posts you have per kind. Goes down when you tick Sched on a matching post. ═══ */
 function invItems(){return (libOv.inventory||{}).items||{};}
@@ -3500,17 +3501,13 @@ function schAct(a,arg){
 function crImgPrompt(cat){return (cat&&(cat.imgPrompt||'').trim())||bankPrompt();}
 function crFullPrompt(cat,text,extra){return crImgPrompt(cat)+(extra&&extra.trim()?'\n\nExtra for this one post: '+extra.trim():'')+'\n\nThe template picture is attached. Keep it exactly the same (artwork, frame, fonts, colors, layout) and change only the words and any pictures as described. Keep the border and frame EXACTLY where and how they are in the template: same position, thickness, ornaments, corners and distance from the edges. Do not move, resize, redraw, crop or add to the border. Keep every border, frame line and word fully inside the picture, with a small margin on every side.\n\nPOSTS:\n'+text;}
 function createBox(c,v){
-  const cv=v.canvas||'',img=(libOv[cv]||{}).tplImg,e=libList(true).find(x=>x.id===cv),open=!!((libOv.tplui||{}).crOpen||{})[c];
-  const unused=(v.items||[]).filter(x=>!x.used),sample=unused[0]?unused[0].t:'(the words for the post go here)';
-  const auto=AUTO_CATS.includes(c);
-  return `<div class="f" style="border:1px solid var(--border-gold);border-radius:var(--radius);padding:10px"><label style="color:var(--gold2)">How Create makes this post (AI)</label>
-    <div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap"><div>${img?`<img src="${esc(img)}" alt="" data-act="tplview" data-arg="${esc(cv)}" title="Click to see it bigger" style="width:130px;aspect-ratio:4/5;object-fit:cover;border-radius:8px;border:1px solid var(--border2);cursor:pointer;display:block"/>`:'<div class="meta" style="width:130px">No template picture yet.</div>'}<div class="meta" style="margin:4px 0 0;max-width:130px">${esc(e?e.name:'No template')}</div></div>
-    <div style="flex:1;min-width:240px"><div class="meta" style="margin:0 0 6px">${auto?'Create picks the next unused line from this bank ('+unused.length+' left) and asks AI for a new idea when it runs out. It then sends the template picture and the prompt below to the image AI.':'Create does not make this category by itself (it needs real photos or live HQ details). The prompts below are used if you press Create with AI on one of its posts.'}</div>
-    <div class="f"><label>Image prompt for this category (empty = the main template prompt)</label><textarea data-bx="${c}|imgPrompt" style="min-height:120px">${esc(v.imgPrompt||'')}</textarea>
-      <div class="tools" style="margin:6px 0 0"><button class="btn btn-g" type="button" data-act="crfill" data-arg="${c}">Start from the main prompt</button><button class="btn btn-g" type="button" data-act="crfold" data-arg="${c}">${open?'Hide':'See'} exactly what gets sent</button></div>
-      ${open?`<pre style="white-space:pre-wrap;font-family:var(--font);font-size:12px;line-height:1.5;color:var(--text2);background:var(--surface3);border:1px solid var(--border);border-radius:var(--radius);padding:8px 10px;margin:8px 0 0">${esc(crFullPrompt(v,sample))}</pre>`:''}</div>
-    <div class="f"><label>Instructions for new ideas (used when the bank runs out)</label><textarea data-bx="${c}|ideaPrompt" style="min-height:70px">${esc(v.ideaPrompt||'')}</textarea></div>
-    <div class="f"><label>Extra caption instructions for this category</label><textarea data-bx="${c}|capPrompt" style="min-height:70px">${esc(v.capPrompt||'')}</textarea></div></div></div></div>`;
+  const cv=v.canvas||'',img=(libOv[cv]||{}).tplImg,e=libList(true).find(x=>x.id===cv);
+  const unused=(v.items||[]).filter(x=>!x.used),auto=AUTO_CATS.includes(c),simple=catSimple(v);
+  return `<div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap"><div>${img?`<img src="${esc(img)}" alt="" data-act="tplview" data-arg="${esc(cv)}" title="Click to see it bigger" style="width:130px;aspect-ratio:4/5;object-fit:cover;border-radius:8px;border:1px solid var(--border2);cursor:pointer;display:block"/>`:'<div class="meta" style="width:130px">No template picture yet.</div>'}<div class="meta" style="margin:4px 0 0;max-width:130px">${esc(e?e.name:'No template')}</div></div>
+    <div style="flex:1;min-width:240px"><div class="meta" style="margin:0 0 8px">${auto?'Create picks the next unused idea ('+unused.length+' left) and asks AI for a new one when it runs out.':'Create does not make this category by itself (it needs real photos or live HQ details). These settings are used when you press Create with AI on one of its posts.'}</div>
+    ${simple?'':`<div class="f"><label>Badge on the template</label><input type="text" data-bk="${c}" data-f="badge" value="${esc(v.badge||'')}"/></div>`}
+    <div class="f"><label>Instructions for new ideas (used when the idea inventory runs out)</label><textarea data-bx="${c}|ideaPrompt" style="min-height:70px">${esc(v.ideaPrompt||'')}</textarea></div>
+    <div class="f"><label>Extra caption instructions for this category</label><textarea data-bx="${c}|capPrompt" style="min-height:70px">${esc(v.capPrompt||'')}</textarea></div></div></div>`;
 }
 const AUTO_CATS=['quotes','memes','confess','rookasks','rooksays','debates','vibe','inside','crow'];
 let fillBusy=false,autoFillRan=false;
@@ -3654,7 +3651,7 @@ function pfBody2(p){
   const st=invMatch({bankRef:p.bankRef||'',type:p.type}),n=st?stockOf(st[0]).ready.length:0;
   return `${u?`<div style="display:flex;justify-content:center;margin:0 0 12px"><div style="width:min(100%,360px);aspect-ratio:4/5;border-radius:14px;overflow:hidden;border:1px solid var(--border2);background:#0b0b0b;display:flex;align-items:center;justify-content:center"><img src="${esc(u)}" alt="" style="max-width:100%;max-height:100%;object-fit:contain;display:block"/></div></div>`:'<div class="empty">No image yet. Go back to step 1 and press Make the image.</div>'}
   ${p.imgOk?'<div class="meta" style="margin:0 0 8px;color:#6fcf8f">You approved this image.</div>':''}
-  <div class="tools" style="margin:0 0 10px"><button class="btn btn-p" data-act="pfapprove" ${u?'':'disabled style="opacity:.4"'}>${p.imgOk?'Next: caption →':'Approve this image'}</button><button class="btn btn-g" data-act="pfmake">Make a new one</button><button class="btn btn-g" data-act="pfdl" ${u?'':'disabled style="opacity:.4"'}>Download image</button><button class="btn btn-g" data-act="pfstep" data-arg="1">Change the prompt</button></div>
+  <div class="tools" style="margin:0 0 10px"><button class="btn btn-p" data-act="pfapprove" ${u?'':'disabled style="opacity:.4"'}>${p.imgOk?'Next: caption →':'Approve this image'}</button><button class="btn btn-g" data-act="pfmake">Make a new one</button><button class="btn btn-g" data-act="pfdl" ${u?'':'disabled style="opacity:.4"'}>Download image</button><button class="btn btn-g" data-act="pfupload">Swap in my own image</button><button class="btn btn-g" data-act="pfstep" data-arg="1">Change the prompt</button></div>
   ${pfOther(p)}`;
 }
 function pfOther(p){
@@ -3683,7 +3680,7 @@ function pfBody4(p){
   ${pfErr?`<div class="banner err" style="margin:0 0 10px">${esc(pfErr)}</div>`:''}
   ${chans}
   ${/\/img\/tmp\//.test(p.imageUrl||'')?'':'<div class="meta" style="margin:0 0 8px">This image is not stored online, so you will pick the file from your computer when you press the button.</div>'}
-  <div class="tools" style="margin:0"><button class="btn btn-p" data-act="pfsend" ${(c.ig||c.fb)&&!pfBusy?'':'disabled style="opacity:.4"'}>${pfBusy==='send'?'Sending…':sent?'Schedule again to Buffer':'Schedule to Buffer'}</button><button class="btn btn-g" data-act="pfstep" data-arg="3">← Caption</button><input type="file" id="pf-file" accept="image/*" style="display:none" onchange="pfSend(this)"/></div>`;
+  <div class="tools" style="margin:0"><button class="btn btn-p" data-act="pfsend" ${(c.ig||c.fb)&&!pfBusy?'':'disabled style="opacity:.4"'}>${pfBusy==='send'?'Sending…':sent?'Schedule again to Buffer':'Schedule to Buffer'}</button><button class="btn btn-g" data-act="pfstep" data-arg="3">← Caption</button><button class="btn btn-g" data-act="pfupload">Swap the image</button><input type="file" id="pf-up" accept="image/*" style="display:none" onchange="pfFile(this)"/><input type="file" id="pf-file" accept="image/*" style="display:none" onchange="pfSend(this)"/></div>`;
 }
 function pfRender(){
   const p=pfP(),box=$('pf-box');if(!p||!box)return;
@@ -3734,7 +3731,10 @@ async function pfFile(inp){
   const f=inp.files[0];inp.value='';const p=pfP();if(!f||!p)return;
   try{toast('Uploading…');const du=await shrinkJpg(f,1350,.9),blob=await (await fetch(du)).blob();
     const d=await apiFetch('/upload?tmp=1',{method:'POST',headers:{'Content-Type':'image/jpeg'},body:blob});
-    await persist({...pfP(),imageUrl:d.url,imgOk:false,aiMade:false,stk:null});pfStep=2;pfRender();toast('Image added. Approve it to go on.');
+    const q=pfP(),keep=!!q.imgOk||!!q.buf||(q.bids||[]).length;
+    await persist({...q,imageUrl:d.url,imgOk:keep,aiMade:false,stk:null});
+    if(keep){pfRender();toast((q.buf||(q.bids||[]).length)?'Image swapped in Clio. Buffer still has the old one, so delete it there and press Schedule again.':'Image swapped.');}
+    else{pfStep=2;pfRender();toast('Image added. Approve it to go on.');}
   }catch(e){toast('Upload failed: '+e.message);}
 }
 async function pfStock(){
