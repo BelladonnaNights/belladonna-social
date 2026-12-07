@@ -281,7 +281,7 @@ const TYPES = {
   cover:{l:'Cover',c:'#0C447C',bg:'#eaf3fc',plat:'FB Event'},
   count:{l:'Count',c:'#712B13',bg:'#fdf3ef',plat:'IG + FB'},
   recap:{l:'Recap',c:'#085041',bg:'#e8f8f2',plat:'IG + FB'},
-  big:{l:'Big Night',c:'#72243E',bg:'#fdf0f5',plat:'',milestone:true},
+  big:{l:'Venue Event',c:'#72243E',bg:'#fdf0f5',plat:'',milestone:true},
   tonight:{l:'Tonight',c:'#3B6D11',bg:'#f2f9e8',plat:'IG Story'},
   host:{l:'Host',c:'#633806',bg:'#fdf5ea',plat:'IG Story'},
   trivia:{l:'Trivia Winners',c:'#085041',bg:'#e8f8f2',plat:'IG + FB'},
@@ -296,12 +296,12 @@ const TYPES = {
 /* Library: the ten templates, plain names + nicknames */
 const LIB_SEED=[
   {id:'mcover',name:'Monthly Cover',nick:'MCover',size:'1080x1350',use:'The 25th, slide 1: "[MONTH] at Belladonna", tap to swipe'},
-  {id:'monthly',name:'Monthly Announcement',nick:'Monthly',size:'1080x1350',use:'The 25th, slide 2: month name, month theme, four weekly themes, big night'},
+  {id:'monthly',name:'Monthly Announcement',nick:'Monthly',size:'1080x1350',use:'The 25th, slide 2: month name, month theme, four weekly themes, venue event'},
   {id:'sched',name:'Monthly Schedule',nick:'Sched',size:'1080x1350',use:'The 25th, slide 3: week 1 theme with every venue and night'},
   {id:'weekly',name:'Weekly Graphic',nick:'Weekly',size:'1080x1350',use:'Monday post: week theme plus each night'},
   {id:'tonight',name:'Event-Day Story',nick:'Tonight',size:'1080x1920',use:'3:00 pm story on event days'},
   {id:'host',name:'Host Story',nick:'Host',size:'1080x1920',use:"Host's costume story frame"},
-  {id:'cover',name:'Big Night Event Cover',nick:'Cover',size:'1920x1005',use:'Facebook Event image, 14 days out'},
+  {id:'cover',name:'Venue Event Event Cover',nick:'Cover',size:'1920x1005',use:'Facebook Event image, 14 days out'},
   {id:'count',name:'Countdown',nick:'Count',size:'1080x1350 + 1080x1920',use:'7-day, 3-day and day-of posts'},
   {id:'trivia',name:'Trivia Winners',nick:'Winners',size:'1080x1350',use:'Next-morning post naming the trivia winners'},
   {id:'best',name:'Best Dressed',nick:'Best',size:'1080x1350',use:'Next-morning winner photo frame'},
@@ -318,10 +318,10 @@ const LIB_SEED=[
 
 const LIB_META={
   mcover:{group:'Monthly',freq:'The 25th of every month',use:'Slide 1 of 3: "[MONTH] at Belladonna", tap to swipe'},
-  monthly:{group:'Monthly',freq:'The 25th of every month',use:'Slide 2 of 3: month name, month theme, four weekly themes, big night'},
+  monthly:{group:'Monthly',freq:'The 25th of every month',use:'Slide 2 of 3: month name, month theme, four weekly themes, venue event'},
   sched:{group:'Monthly',freq:'The 25th of every month',use:'Slide 3 of 3: week 1 theme with every venue and night'},
   weekly:{group:'Weekly',freq:'Every Monday',use:'Monday post: week theme plus each night. Pin it to the top of the page for the week.'},
-  cover:{group:'Event posts',freq:'Every big night, 14 days out',use:'Facebook Event image'},
+  cover:{group:'Event posts',freq:'Every venue event, 14 days out',use:'Facebook Event image'},
   count:{group:'Event posts',freq:'7 days before, 3 days before, and the day of',use:'Countdown posts and stories'},
   tonight:{group:'Nightly stories',freq:'Every event night, automatic from HQ',use:'3:00 pm story'},
   host:{group:'Nightly stories',freq:'Every event night, automatic from HQ',use:"Host's costume story frame"},
@@ -551,7 +551,7 @@ function buildSeed(){
       case 'K3':type='count';title='Countdown, 3 days: '+rest;time='12:00';break;
       case 'K0':type='count';title='Countdown, day of: '+rest;time='12:00';break;
       case 'R':type='recap';title='Monthly recap: '+rest;time='12:00';break;
-      case 'B':type='big';title='Big night: '+rest;time='';break;
+      case 'B':type='big';title='Venue event: '+rest;time='';break;
       default:return;
     }
     if(hasAt)time=atTime||'';
@@ -580,7 +580,7 @@ function applyTheme(t){
   document.documentElement.setAttribute('data-theme',t);
   const b=document.getElementById('th');if(b)b.textContent=t==='dark'?'☀ Light':'☾ Dark';
 }
-const TABS=[['dashboard','Dashboard'],['calendar','Schedule'],['brainstorm','Brainstorm'],['studio','Studio'],['events','Events'],['echo','Echo'],['templates','Templates'],['listings','Listings']];
+const TABS=[['dashboard','Dashboard'],['calendar','Schedule'],['brainstorm','Brainstorm'],['studio','Studio'],['events','Venue Events'],['echo','Echo'],['templates','Templates'],['listings','Listings']];
 if(['library','bank','cadence','inventory'].includes(tab))tab='templates';
 if(!TABS.some(t=>t[0]===tab)&&tab!=='events')tab='dashboard';
 
@@ -753,12 +753,12 @@ const isPublicGig=g=>g.date&&g.status!=='cancelled'&&!/event/i.test(g.kind||'');
 function virtualRows(){
   if(!gigs.length)return [];
   const have=new Set(posts.map(p=>p.id)),from=addDays(todayStr(),-1),out=[];
-  /* special events on the HQ schedule (any gig whose kind says "event") show up on the Events tab as big nights, automatically */
+  /* special events on the HQ schedule (any gig whose kind says "event") show up on the Events tab as venue events, automatically */
   gigs.forEach(g=>{
     if(!g.date||g.date<from||g.status==='cancelled'||!/event/i.test(g.kind||''))return;
     const id='g_'+g.id+'_ev';if(have.has(id)||((libOv.hide||{}).ids||[]).includes(id))return;
     const nm=String(g.title||g.name||g.theme||g.event||g.kind||'Event').trim(),v=g.venue||'';
-    out.push({id,date:g.date,time:t24(g.time)||'',type:'big',title:'Big night: '+nm+(v?' at '+v:''),platform:'',caption:'',imageUrl:'',notes:'From the HQ schedule'+((g.host&&g.host!=='Unassigned')?'. Host: '+g.host:''),created:false,posted:false,auto:true,hqSched:true});
+    out.push({id,date:g.date,time:t24(g.time)||'',type:'big',title:'Venue event: '+nm+(v?' at '+v:''),platform:'',caption:'',imageUrl:'',notes:'From the HQ schedule'+((g.host&&g.host!=='Unassigned')?'. Host: '+g.host:''),created:false,posted:false,auto:true,hqSched:true});
   });
   gigs.forEach(g=>{
     if(!isPublicGig(g)||g.date<from)return;
@@ -898,10 +898,10 @@ const EVENT_TASKS=[
   {k:'print',t:'Design printable flyer',d:21},
   {k:'hang',t:'Do flyer hang routes',d:14}
 ];
-const evTitle=p=>p.title.replace(/^Big night:\s*/i,'');
+const evTitle=p=>p.title.replace(/^(?:Big night|Venue event):\s*/i,'');
 function upcomingEvents(){const t=todayStr();return (vposts.length?vposts:posts).filter(p=>p.type==='big'&&p.date>=t).sort(sortFn);}
 function daysAway(d){const n=Math.round((new Date(d+'T12:00:00')-new Date(todayStr()+'T12:00:00'))/864e5);return n===0?'Today':n===1?'Tomorrow':n+' days away';}
-function getSets(){const s=(libOv.eventTasks||{}).sets;return (s&&Object.keys(s).length)?s:{default:{name:'Big night',tasks:EVENT_TASKS}};}
+function getSets(){const s=(libOv.eventTasks||{}).sets;return (s&&Object.keys(s).length)?s:{default:{name:'Venue event',tasks:EVENT_TASKS}};}
 function setFor(p){const S=getSets();return S[p.evKind]||S[Object.keys(S)[0]];}
 function evChecklist(p){
   const t=todayStr(),tk=p.tasks||{};let lastG='';
@@ -913,35 +913,20 @@ function evChecklist(p){
   }).join('');
 }
 function evProgress(p){const L=setFor(p).tasks,n=L.filter(x=>(p.tasks||{})[x.k]).length;return [n,L.length];}
-/* ── EVENTS TAB: big nights and everything each one needs (moved from the old Dashboard) ── */
-let evMode='one';
+/* ── VENUE EVENTS TAB: every venue event, collapsed, soonest first. HQ shows this same list and saves to the same records. ── */
+let evVenue='',evOpen={};
+const evVenueOf=p=>{const m=/\sat\s(.+)$/.exec(evTitle(p));return m?m[1].trim():'';};
 function vEventsTab(){
-  const evs=upcomingEvents();
-  if(evIdx>=evs.length)evIdx=evs.length-1;if(evIdx<0)evIdx=0;
+  const all=upcomingEvents().slice().sort(sortFn),venues=[...new Set(all.map(evVenueOf).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  if(evVenue&&!venues.includes(evVenue))evVenue='';
+  const evs=evVenue?all.filter(p=>evVenueOf(p)===evVenue):all;
   let body;
-  if(!evs.length)body='<div class="card"><div class="empty">No upcoming big nights or special events. Events on the HQ schedule appear here by themselves.</div></div>';
-  else if(evMode==='all'){
-    body=`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">`+evs.map(p=>{const[n,tot]=evProgress(p);
-      return `<div class="card"><div class="nick">${esc(daysAway(p.date))} · ${esc(dayName(p.date))}</div><h4 style="font-size:13px;margin:2px 0 6px">${esc(evTitle(p))}</h4>
-      <div class="prog"><i style="width:${Math.round(n/tot*100)}%"></i></div><div class="meta">${n} of ${tot} done</div>${evChecklist(p)}
-      <div class="acts" style="margin-top:8px"><button class="btn btn-g" data-act="evopen" data-arg="${esc(p.id)}">Edit event</button></div></div>`;}).join('')+`</div>`;
-  }else{
-    const p=evs[evIdx],[n,tot]=evProgress(p);
-    body=`<div class="card" style="padding:16px">
-      <div style="display:flex;align-items:center;gap:10px">
-        <button class="btn btn-g" data-act="evprev" ${evIdx===0?'disabled style="opacity:.3"':''}>‹</button>
-        <div style="flex:1;text-align:center"><div class="nick">Event ${evIdx+1} of ${evs.length} · ${esc(daysAway(p.date))}</div>
-          <div class="monthh" style="margin:2px 0;border:0;padding:0">${esc(evTitle(p))}</div>
-          <div class="meta" style="margin:0">${esc(dayName(p.date))}</div></div>
-        <button class="btn btn-g" data-act="evnext" ${evIdx>=evs.length-1?'disabled style="opacity:.3"':''}>›</button>
-      </div>
-      <div class="prog" style="margin:12px 0 4px"><i style="width:${Math.round(n/tot*100)}%"></i></div>
-      <div class="meta" style="margin-bottom:8px">${n} of ${tot} done · Checklist: <select class="mini" data-kind="${esc(p.id)}">${Object.entries(getSets()).map(([k,v])=>`<option value="${k}" ${setFor(p)===v?'selected':''}>${esc(v.name)}</option>`).join('')}</select></div>
-      ${evChecklist(p)}
-      <div class="acts" style="margin-top:12px"><button class="btn btn-g" data-act="evopen" data-arg="${esc(p.id)}">Edit event</button></div></div>`;
-  }
-  $('view').innerHTML=head('Events','Big nights and the special events on the HQ schedule, and everything each one needs.')+
-    `<div class="bar"><button class="chip ${evMode==='one'?'on':''}" data-act="evmode" data-arg="one">One at a time</button><button class="chip ${evMode==='all'?'on':''}" data-act="evmode" data-arg="all">All events</button><div class="sp"></div><button class="btn btn-g" data-act="edtasks">Edit checklists</button></div>`+body;
+  if(!evs.length)body='<div class="card"><div class="empty">No upcoming venue events. Events on the HQ schedule and campaigns appear here by themselves.</div></div>';
+  else body=evs.map(p=>{const[n,tot]=evProgress(p),open=!!evOpen[p.id];
+    return `<div class="card" style="padding:12px 16px;margin-bottom:8px"><div data-act="evtog" data-arg="${esc(p.id)}" style="cursor:pointer;display:flex;gap:10px;align-items:center"><span style="color:var(--gold2);width:12px">${open?'▾':'▸'}</span><div style="flex:1;min-width:0"><div class="nick">${esc(daysAway(p.date))} · ${esc(dayName(p.date))}</div><b style="font-weight:600;font-size:13px">${esc(evTitle(p))}</b></div><div class="meta" style="margin:0;white-space:nowrap">${n} of ${tot} done</div></div>`+
+      (open?`<div class="prog" style="margin:10px 0 4px"><i style="width:${Math.round(n/tot*100)}%"></i></div><div class="meta" style="margin-bottom:8px">Checklist: <select class="mini" data-kind="${esc(p.id)}">${Object.entries(getSets()).map(([k,v])=>`<option value="${k}" ${setFor(p)===v?'selected':''}>${esc(v.name)}</option>`).join('')}</select></div>${evChecklist(p)}<div class="acts" style="margin-top:10px"><button class="btn btn-g" data-act="evopen" data-arg="${esc(p.id)}">Edit event</button></div>`:'')+`</div>`;}).join('');
+  $('view').innerHTML=head('Venue Events at '+esc(evVenue||'all venues'),'Every upcoming venue event, soonest first, and everything each one needs. Click one to open it.')+
+    `<div class="bar"><select class="mini" id="evven"><option value="">All venues</option>${venues.map(v=>`<option value="${esc(v)}" ${v===evVenue?'selected':''}>${esc(v)}</option>`).join('')}</select><div class="sp"></div><button class="btn btn-g" data-act="edtasks">Edit checklists</button></div>`+body;
 }
 /* ── DASHBOARD: what needs you today, this week, and how stock and numbers look ── */
 const APPR={wait:['Waiting','#e8c46a'],ok:['Approved','#6fcf8f'],chg:['Changes','#e07a8a']};
@@ -1046,7 +1031,7 @@ function vDashboard(){
     return `<div class="card" style="padding:8px;${d===t?'border-color:var(--gold)':''}"><div data-act="dashday" data-arg="${d}" style="cursor:pointer"><div class="nick" style="${d===t?'':'color:var(--text3)'}">${DN[dt.getDay()]} ${dt.getDate()}${d===t?' · today':''}</div>
     ${nights.length?nights.map(g=>`<div class="meta" style="margin:2px 0;font-size:11px;line-height:1.3">${esc(g.kind||'')} · ${esc(g.venue||'')}${g.status==='cancelled'?' (cancelled)':''}</div>`).join(''):'<div class="meta" style="margin:2px 0;font-size:11px;opacity:.6">No nights</div>'}</div>
     ${ps.map(dashPost).join('')}</div>`;}).join('')}</div>`;
-  const ev=upcomingEvents()[0];let evBox='<div class="meta">No upcoming big nights.</div>';
+  const ev=upcomingEvents()[0];let evBox='<div class="meta">No upcoming venue events.</div>';
   if(ev){const[n,tot]=evProgress(ev),tk=ev.tasks||{},late=setFor(ev).tasks.filter(x=>!tk[x.k]&&addDays(ev.date,-x.d)<t).length;
     evBox=`<div class="nick">${esc(daysAway(ev.date))} · ${esc(dayName(ev.date))}</div><div class="monthh" style="margin:2px 0;border:0;padding:0;font-size:1.2rem">${esc(evTitle(ev))}</div><div class="prog" style="margin:8px 0 4px"><i style="width:${tot?Math.round(n/tot*100):0}%"></i></div><div class="meta" style="margin:0 0 8px">${n} of ${tot} tasks done${''}</div><button class="btn btn-g" data-act="evgo" data-arg="${esc(ev.id)}">Open checklist</button>`;}
   const inv=Object.entries(invItems()).map(([id,v])=>({...v,count:invN(id,v)}));
@@ -1060,7 +1045,7 @@ function vDashboard(){
   const nums=`${bar('Made','created')}${bar('Scheduled','scheduled')}${bar('Posted','posted')}${st?`<div class="meta" style="margin:8px 0 0">Best recent post: <b>${esc(st.title)}</b> with ${engage(st).toLocaleString()} likes, comments and shares.</div>`:''}`;
   $('view').innerHTML=head('Dashboard','What needs you today, what is coming, and how stock and numbers look.')+storyBlock(real,t)+emberDash()+nextUpHtml()+attention+week+
     `<div class="sec">Coming up</div><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">
-      <div class="card"><span class="lbl" style="margin-top:0">Next big night</span>${evBox}</div>
+      <div class="card"><span class="lbl" style="margin-top:0">Next venue event</span>${evBox}</div>
       <div class="card"><span class="lbl" style="margin-top:0">Inventory</span>${invBox}</div>
       <div class="card"><span class="lbl" style="margin-top:0">${esc(monthName(t.slice(0,7)))}</span>${nums}</div>
       <div class="card"><span class="lbl" style="margin-top:0">Approvals</span>${['wait','chg','ok'].map(k=>{const L=mine.filter(p=>!p.posted&&p.appr===k);return `<div style="display:flex;justify-content:space-between;font-size:13px;margin:3px 0"><span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${APPR[k][1]};margin-right:6px"></i>${k==='wait'?'Waiting for approval':k==='chg'?'Changes requested':'Approved, not posted'}</span><b>${L.length}</b></div>`;}).join('')}<button class="chip" data-act="view" data-arg="appr" style="margin-top:6px">Open list</button></div>
@@ -1107,7 +1092,7 @@ function vMonth(){
     return `<div class="mc ${ds===t?'today':''} ${ds===selDay?'sel':''}" data-act="day" data-arg="${ds}"><div class="md">${+ds.slice(8)}</div>${chips}${ps.length>3?`<span class="mp more">+${ps.length-3}</span>`:''}</div>`;
   }).join('');
   const sel=selDay&&selDay.startsWith(calMonth)?(by[selDay]||[]):null;
-  $('view').innerHTML=head('Calendar','Tap a day to see its posts. Gold = to do, green = posted, ★ = big night.')+overviewStats()+
+  $('view').innerHTML=head('Calendar','Tap a day to see its posts. Gold = to do, green = posted, ★ = venue event.')+overviewStats()+
     `<div class="bar"><select class="mini" id="tf"><option value="all">All types of posts</option>${Object.entries(TYPES).map(([k,v])=>`<option value="${k}" ${typeF===k?'selected':''}>${v.l}</option>`).join('')}</select></div>`+kindBar()+
     `<div class="mnav"><button class="btn btn-g" data-act="mprev">‹</button><div class="mt">${monthTitle}</div><button class="btn btn-g" data-act="mtoday">Today</button><button class="btn btn-g" data-act="mnext">›</button></div>`+
     `<div class="mgrid">${DN.map(d=>`<div class="mh">${d}</div>`).join('')}${grid}</div>`+
@@ -1159,9 +1144,9 @@ function vStudio(){
 /* ── ECHO ── */
 let echoF='need';
 function engage(p){const s=p.stats||{};return (+s.likes||0)+(+s.comments||0)+(+s.shares||0);}
-/* ── BIG NIGHTS FROM HQ / PLANNER: any gig_schedule entry ticked "Big night" becomes a Big Night post here ── */
+/* ── VENUE EVENTS FROM HQ / PLANNER: any gig_schedule entry ticked "Venue event" becomes a Venue Event post here ── */
 let gigsLoaded=false,postsLoaded=false,libLoaded=false,bigTimer=null;
-function bigSoon(){clearTimeout(bigTimer);bigTimer=setTimeout(()=>{syncBigNights().catch(e=>console.warn('big nights sync:',e)).then(()=>autoFillCheck());},1200);}
+function bigSoon(){clearTimeout(bigTimer);bigTimer=setTimeout(()=>{syncBigNights().catch(e=>console.warn('venue events sync:',e)).then(()=>autoFillCheck());},1200);}
 async function rawDel(id){posts=posts.filter(p=>p.id!==id);if(mode==='cloud')await fs.deleteDoc(fs.doc(db,COL_POSTS,id));}
 function campNights(){
   const d=libOv.sponsors||{},wk=d.weeks||{},pr=d.prospects||{},out=[];
@@ -1174,18 +1159,19 @@ function campNights(){
   });
   return out;
 }
-const campTitle=c=>'Big night: '+(c.wtheme||c.theme||'Campaign night')+' with '+c.sponsor+(c.venue?' at '+c.venue:'');
+const campTitle=c=>'Venue event: '+(c.wtheme||c.theme||'Campaign night')+' with '+c.sponsor+(c.venue?' at '+c.venue:'');
 async function syncBigNights(){
   if(mode!=='cloud'||!user||!gigsLoaded||!postsLoaded||!libLoaded)return;
-  const t=todayStr(),evOf=p=>p.title.replace(/^Big night:\s*/i,'');
+  const t=todayStr(),evOf=p=>p.title.replace(/^(?:Big night|Venue event):\s*/i,'');
   let changed=false;
-  /* one-time clean out: every unposted big night, countdown and event cover from the old campaigns */
+  for(const p of posts.filter(x=>x.type==='big'&&/^Big night:/i.test(x.title||''))){quietSave({...p,title:p.title.replace(/^Big night:/i,'Venue event:')});changed=true;}
+  /* one-time clean out: every unposted venue event, countdown and event cover from the old campaigns */
   if(!(libOv.migr||{}).campV1){
     for(const p of posts.filter(x=>['big','count','cover'].includes(x.type)&&!x.posted&&!x.hqFb)){await rawDel(p.id);changed=true;}
     await saveLib('migr',{campV1:true},true);
   }
   const depsOf=ev=>posts.filter(p=>p.gen&&!p.posted&&['cover','count'].includes(p.type)&&p.title.endsWith(': '+ev));
-  /* big nights come from the HQ Campaigns (sponsor weeks), not from ticked gigs */
+  /* venue events come from the HQ Campaigns (sponsor weeks), not from ticked gigs */
   const want=new Map();campNights().forEach(c=>want.set(c.id,c));
   for(const p of posts.filter(x=>x.type==='big'&&x.hqGig)){
     const c=want.get(p.id);
@@ -1508,7 +1494,8 @@ $('view').addEventListener('change',e=>{
   else if(e.target.dataset.vc){const mp={...cityMap()};const v=e.target.value.trim();if(v)mp[e.target.dataset.vc]=v;else delete mp[e.target.dataset.vc];saveLib('venueCities',{map:mp}).then(render);}
   else if(e.target.dataset.stat){const p=posts.find(x=>x.id===e.target.dataset.stat);if(p){const v=parseInt(String(e.target.value).replace(/[^\d]/g,''))||0;e.target.value=v||'';quietSave({...p,stats:{...(p.stats||{}),[e.target.dataset.f]:v}});toast('Saved');}}
   else if(e.target.dataset.ts){const S={...getTagSets()},id=e.target.dataset.ts;if(S[id]){S[id]={...S[id],[e.target.dataset.f]:e.target.value.trim()};saveTagSets(S);}}
-  else if(e.target.dataset.kind){const p=posts.find(x=>x.id===e.target.dataset.kind);if(p)persist({...p,evKind:e.target.value});}
+  else if(e.target.id==='evven'){evVenue=e.target.value;render();}
+  else if(e.target.dataset.kind){const p=vposts.find(x=>x.id===e.target.dataset.kind);if(p)persist({...p,evKind:e.target.value});}
   else if(e.target.dataset.api){const u=normApi(e.target.value);if(u||!e.target.value.trim()){setApi(u);}else toast('That does not look like an address');}
   else if(e.target.dataset.secn!==undefined){const old=e.target.dataset.secn,nm=e.target.value.trim();if(!nm||nm===old){render();return;}
     const sc=tplSections();if(sc.includes(nm)){toast('That section name is taken');render();return;}
@@ -1551,8 +1538,8 @@ function act(a,arg){
   else if(a==='hiderow'){hidePost(arg);}
   else if(a==='unhide'){if(confirm('Bring back every post you removed from the calendar?'))saveLib('hide',{ids:[]}).then(()=>{render();toast('Brought back');});}
   else if(a==='delrow'){const p=posts.find(x=>x.id===arg);if(p&&confirm('Delete "'+p.title+'"? This cannot be undone.')){removePost(arg);toast('Deleted');}}
-  else if(a==='task'){const[id,k]=arg.split('|'),p=posts.find(x=>x.id===id);if(p){const tk={...(p.tasks||{})};if(tk[k])delete tk[k];else tk[k]=true;persist({...p,tasks:tk});}}
-  else if(a==='evprev'||a==='evnext'){evIdx+=a==='evnext'?1:-1;render();}
+  else if(a==='task'){const[id,k]=arg.split('|'),p=vposts.find(x=>x.id===id);if(p){const tk={...(p.tasks||{})};if(tk[k])delete tk[k];else tk[k]=true;persist({...p,tasks:tk});}}
+  else if(a==='evtog'){evOpen[arg]=!evOpen[arg];render();}
   else if(a==='evopen'){openEdit(arg);}
   else if(a==='edtasks')openTasks();
   else if(a==='libnew')openLibEdit(null);
@@ -1575,8 +1562,7 @@ function act(a,arg){
   else if(a==='tplview'){const t=libList().find(x=>x.id===arg);if(!t)return;const u=(libOv[arg]||{}).tplImg,ub=usedBy(arg);
     let v=document.getElementById('tplv');if(!v){v=document.createElement('div');v.id='tplv';v.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;cursor:pointer';v.onclick=()=>v.remove();document.body.appendChild(v);}
     v.innerHTML=`<div style="font-family:var(--cinzel);color:var(--gold);letter-spacing:.14em;text-transform:uppercase">${esc(t.name)}</div><div style="aspect-ratio:4/5;height:min(78vh,calc(92vw*1.25));max-width:92vw;background:var(--surface3);border:1px solid var(--border-gold);display:flex;align-items:center;justify-content:center;overflow:hidden">${u?`<img src="${esc(u)}" alt="" style="width:100%;height:100%;object-fit:contain"/>`:'<span style="color:var(--text2)">No example uploaded yet (Library)</span>'}</div><div style="color:var(--text2);font-size:12px;text-align:center;max-width:90vw">${ub.length?'Used by: '+ub.map(esc).join(' · '):'Not used by anything yet'} · tap anywhere to close</div>`;}
-  else if(a==='evgo'){const L=upcomingEvents().findIndex(x=>x.id===arg);evIdx=Math.max(0,L);evMode='one';setTab('events');}
-  else if(a==='evmode'){evMode=arg;render();}
+  else if(a==='evgo'){evOpen[arg]=true;setTab('events');}
   else if(a==='dashday'){calMonth=arg.slice(0,7);selDay=arg;setTab('calendar');}
   else if(a==='dashpost'){openEdit(arg);}
   else if(a==='gennow')runGen(true);
@@ -1740,7 +1726,7 @@ function museFor(type,title,date){
   const mo=(type==='monthly'&&gigs.length&&date)?(()=>{const d=new Date(date+'T12:00:00');return nightLines(ymd(new Date(d.getFullYear(),d.getMonth()+1,1)),ymd(new Date(d.getFullYear(),d.getMonth()+2,0)),false);})():[];
   const t=title.includes(': ')?title.split(': ').slice(1).join(': '):title;
   const ev=t.replace(/^\d+ days?: /,'');
-  if(type==='monthly')return `Create a 1080x1350 Instagram graphic for a live entertainment brand called Belladonna. ${STYLE}\n\nLayout, top to bottom:\n1. Small gold line: "BELLADONNA PRESENTS"\n2. Huge title: "[MONTH NAME]"\n3. Subtitle: "${t}"\n4. Four lines, one per week, each with the date and costume theme: "[Mon DATE] [WEEK 1 THEME]", and so on for weeks 2 to 4\n5. A gold highlighted line: "BIG NIGHT: [EVENT NAME], [DAY, DATE]"\n6. Bottom line: "Dress in the theme. Or any costume. Bonus card for everyone who does."\n7. Small footer: belladonnanights.com\n\nMood: [ONE LINE OF MOOD]. Keep the text large and perfectly spelled.${mo.length?'\n\nThen make slide 2, "Monthly Schedule", listing every venue and night, one per line:\n   '+mo.join('\n   '):''}`;
+  if(type==='monthly')return `Create a 1080x1350 Instagram graphic for a live entertainment brand called Belladonna. ${STYLE}\n\nLayout, top to bottom:\n1. Small gold line: "BELLADONNA PRESENTS"\n2. Huge title: "[MONTH NAME]"\n3. Subtitle: "${t}"\n4. Four lines, one per week, each with the date and costume theme: "[Mon DATE] [WEEK 1 THEME]", and so on for weeks 2 to 4\n5. A gold highlighted line: "VENUE EVENT: [EVENT NAME], [DAY, DATE]"\n6. Bottom line: "Dress in the theme. Or any costume. Bonus card for everyone who does."\n7. Small footer: belladonnanights.com\n\nMood: [ONE LINE OF MOOD]. Keep the text large and perfectly spelled.${mo.length?'\n\nThen make slide 2, "Monthly Schedule", listing every venue and night, one per line:\n   '+mo.join('\n   '):''}`;
   if(type==='weekly')return `Create a 1080x1350 Instagram graphic for Belladonna, a live entertainment brand. ${STYLE}\n\nLayout:\n1. Small gold line: "THIS WEEK AT BELLADONNA"\n2. Huge title: "${t.toUpperCase()}"\n3. One line under it: "[WEEK X OF 4: MONTH THEME NAME]"\n4. This week's nights, one per line:${wk.length?'\n   '+wk.join('\n   '):' "[DAY], [VENUE], [EVENT]"'}\n5. Gold line: "Costume = bonus card. Theme costume = bonus stamp."\n6. Small footer: belladonnanights.com\n\nMood: [ONE LINE OF MOOD].`;
   if(type==='count'){
     const m=title.match(/^Countdown, (.*?): (.*)$/);
@@ -1792,8 +1778,8 @@ function museMonthly(title,date){
   const hdr='This is a 3-slide Instagram carousel for Belladonna. Do the slides ONE AT A TIME, in order, each as an edit of its own attached template image.\n\n'+EDIT_INTRO+'\n\n';
   const s1=has('mcover')?`SLIDE 1 of 3: ${nm('mcover')}\n${att('mcover')}\nCHANGES:\n- The big month title (or the bracketed month placeholder): change it to "${mName}"\n- The line under it: "AT BELLADONNA"\n- Any "tap to swipe" line: "TAP TO SWIPE THE LINEUP"`
     :`SLIDE 1 of 3: ${nm('mcover')}\nNo example saved yet, so create it fresh. ${STYLE}\nText: small gold line "BELLADONNA PRESENTS", huge title "${mName}", under it "AT BELLADONNA", small line "TAP TO SWIPE THE LINEUP".`;
-  const s2=has('monthly')?`SLIDE 2 of 3: ${nm('monthly')}\n${att('monthly')}\nCHANGES:\n- The big month title: change it to "${mName}"\n- The month theme line (or bracketed placeholder): change it to "${t}"\n- The four week lines: change each to its date and costume theme: "[Mon DATE] [WEEK 1 THEME]", and so on for weeks 2 to 4\n- The highlighted big night line: "BIG NIGHT: [EVENT NAME], [DAY, DATE]"\n- Leave the rest of the bottom text and footer as the template has it.`
-    :`SLIDE 2 of 3: ${nm('monthly')}\nNo example saved yet, so create it fresh. ${STYLE}\nText: "BELLADONNA PRESENTS", huge title "${mName}", subtitle "${t}", four lines (one per week, date and costume theme), gold line "BIG NIGHT: [EVENT NAME], [DAY, DATE]", bottom line "Dress in the theme. Or any costume. Bonus card for everyone who does.", footer belladonnanights.com.`;
+  const s2=has('monthly')?`SLIDE 2 of 3: ${nm('monthly')}\n${att('monthly')}\nCHANGES:\n- The big month title: change it to "${mName}"\n- The month theme line (or bracketed placeholder): change it to "${t}"\n- The four week lines: change each to its date and costume theme: "[Mon DATE] [WEEK 1 THEME]", and so on for weeks 2 to 4\n- The highlighted venue event line: "VENUE EVENT: [EVENT NAME], [DAY, DATE]"\n- Leave the rest of the bottom text and footer as the template has it.`
+    :`SLIDE 2 of 3: ${nm('monthly')}\nNo example saved yet, so create it fresh. ${STYLE}\nText: "BELLADONNA PRESENTS", huge title "${mName}", subtitle "${t}", four lines (one per week, date and costume theme), gold line "VENUE EVENT: [EVENT NAME], [DAY, DATE]", bottom line "Dress in the theme. Or any costume. Bonus card for everyone who does.", footer belladonnanights.com.`;
   const s3=has('sched')?`SLIDE 3 of 3: ${nm('sched')}\n${att('sched')}\nCHANGES:\n- The big gold title: change it to "WEEK 1 LINEUP"\n- The bracketed line under the title (for example "[MONTH THEME NAME]"): change it to "${t.toUpperCase()}"\n- ${ROWS_NOTE}\n${rows.length?rows.join('\n'):'[Rows: day, venue, game for each night of week 1]'}\n- Leave the "BELLADONNA PRESENTS" line and the footer box exactly as the template has them.`
     :`SLIDE 3 of 3: ${nm('sched')}\nNo example saved yet, so create it fresh. ${STYLE}\nText: "BELLADONNA PRESENTS", title "WEEK 1 LINEUP", line under it "${t.toUpperCase()}", then one row per night:\n   ${rows.length?rows.join('\n   '):'[DAY, VENUE, GAME for each night]'}\nFooter: belladonnanights.com.`;
   return hdr+s1+'\n\n'+s2+'\n\n'+s3+'\n\nSpell every word exactly as written. Keep all three slides the same size as their templates.';
@@ -2102,7 +2088,7 @@ const BANK_CAD={
   rooksays:{rule:_nw(3,[1,3,5])},crow:{rule:_nw(3,[2,4])},
   inside:{rule:_nw(0,[1])},debates:{rule:_nw(0,[2])},hostspot:{rule:_nw(0,[3])},collage:{rule:_nw(0,[4])},
   bestm:{freq:'With the Monthly Recap, last day of every month'},
-  event:{freq:'As needed: 3 to 5 days before any gig or special event that is not a Big Night'},
+  event:{freq:'As needed: 3 to 5 days before any gig or special event that is not a Venue Event'},
   reels:{freq:'Every other Friday, instead of the photo for the Live Photo or Reel post'},
   stories:{freq:'Any non-event night. Event nights already get Tonight and Host stories'}
 };
@@ -2116,7 +2102,7 @@ function describeRule(r){
   if(r.kind==='weekday')return 'Every '+WD[r.weekday];
   if(r.kind==='nth_week'){const w=(r.weeks||[]).slice().sort();return (w.length>1?'Weeks ':'Week ')+(w.length>2?w.slice(0,-1).join(', ')+' and '+w[w.length-1]:w.join(' and '))+' of each month, '+WD[r.weekday]+'s';}
   if(r.kind==='month_end')return 'Last day of every month';
-  if(r.kind==='before_event')return (r.offsets||[]).map(o=>o===0?'the day of':o+' days before').join(', ')+' each big night';
+  if(r.kind==='before_event')return (r.offsets||[]).map(o=>o===0?'the day of':o+' days before').join(', ')+' each venue event';
   if(r.kind==='hq')return 'Automatic from HQ';
   return '';
 }
@@ -2222,7 +2208,7 @@ function openLibEdit(id){
   <div class="f"><label>Group (pick one or type a new one)</label><input type="text" id="le-group" list="le-groups" value="${esc(e.group||'')}"/><datalist id="le-groups">${groups.map(g=>`<option value="${esc(g)}">`).join('')}</datalist></div>
   <div class="f2"><div class="f"><label>Template (every post type should have one)</label><select id="le-canvas"><option value="">None</option>${tplList().map(x=>`<option value="${x.id}" ${effTpl(e)===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div><div class="f"><label>Badge name (top plaque)</label><input type="text" id="le-badge" value="${esc(e.badge||'')}" placeholder="ROOK SAYS"/></div></div>
   <div class="f" id="le-rulebox"><label>Frequency</label>
-    <select id="le-rule" onchange="ledRule()"><option value="none">Manual (I add them myself)</option><option value="weekday">Every week on a day</option><option value="nth_week">Certain weeks of the month</option><option value="monthly_day">Every month on a day</option><option value="month_end">Last day of every month</option><option value="before_event">Before each big night</option>${(e.id&&ruleOf(e.id).kind==='hq')?'<option value="hq">Automatic from HQ</option>':''}<option value="silenced">Paused / Retired (turned off)</option></select>
+    <select id="le-rule" onchange="ledRule()"><option value="none">Manual (I add them myself)</option><option value="weekday">Every week on a day</option><option value="nth_week">Certain weeks of the month</option><option value="monthly_day">Every month on a day</option><option value="month_end">Last day of every month</option><option value="before_event">Before each venue event</option>${(e.id&&ruleOf(e.id).kind==='hq')?'<option value="hq">Automatic from HQ</option>':''}<option value="silenced">Paused / Retired (turned off)</option></select>
     <div class="f2" style="margin-top:6px"><div class="f" id="le-dayw"><label>Day of month</label><input type="text" inputmode="numeric" id="le-day" value="${(ruleOf(e.id||'')||{}).day||25}"/></div>
     <div class="f" id="le-wdw"><label>Weekday</label><select id="le-wd">${WD.map((d,i)=>`<option value="${i}" ${((ruleOf(e.id||'')||{}).weekday??1)===i?'selected':''}>${d}</option>`).join('')}</select></div>
     <div class="f" id="le-offw"><label>Days before (comma list, 0 = day of)</label><input type="text" id="le-offs" value="${((ruleOf(e.id||'')||{}).offsets||[7]).join(', ')}"/></div>
@@ -2394,7 +2380,7 @@ function vBank(){
       <div data-act="livefold" data-arg="${c}" style="cursor:pointer;color:var(--gold2);font-size:13px;margin-top:10px"><span style="display:inline-block;width:14px">${((libOv.tplui||{}).liveOpen||{})[c]?'▾':'▸'}</span>Live details from HQ (added automatically to the prompt notes when you copy)</div>
       ${mode==='night'?`<div class="bar" style="margin:6px 0 0">${bankRangeHtml()}</div>`:''}
       ${((libOv.tplui||{}).liveOpen||{})[c]?`<div style="margin-top:6px">
-      <select class="mini" data-bk="${c}" data-f="detail" style="margin-bottom:6px"><option value="week" ${mode==='week'?'selected':''}>Whole week: nights, themes, big night (Weekly / Monthly graphics)</option><option value="night" ${mode==='night'?'selected':''}>One night: game, venue, time, city (Tonight stories)</option><option value="none" ${mode==='none'?'selected':''}>None</option></select>
+      <select class="mini" data-bk="${c}" data-f="detail" style="margin-bottom:6px"><option value="week" ${mode==='week'?'selected':''}>Whole week: nights, themes, venue event (Weekly / Monthly graphics)</option><option value="night" ${mode==='night'?'selected':''}>One night: game, venue, time, city (Tonight stories)</option><option value="none" ${mode==='none'?'selected':''}>None</option></select>
       ${mode==='night'&&missingCities().length?`<div class="meta" style="color:var(--rose);margin:0 0 6px">No city set for: ${missingCities().map(esc).join(', ')}. Add them under Venue cities at the bottom of this page.</div>`:''}
       <pre style="white-space:pre-wrap;font-family:var(--font);font-size:12px;line-height:1.5;color:var(--text2);background:var(--surface3);border:1px solid var(--border);border-radius:var(--radius);padding:8px 10px;margin:0">${esc(catLive(c)||'(none)')}</pre></div>`:''}</div>
     ${createBox(c,v)}
@@ -2444,7 +2430,7 @@ function liveDetails(off){
   if(ci.theme)L.push('Month theme: '+ci.theme);
   if(i>=0&&i<4&&ci.weeks[i])L.push('Costume theme this week (week '+(i+1)+' of 4): '+ci.weeks[i]);
   const big=posts.filter(p=>p.type==='big'&&p.date>=todayStr()).sort(sortFn)[0];
-  if(big){const g=gigs.find(x=>'hqbig_'+x.id===big.id),tm=big.time?', '+fmtTime(big.time):'';L.push('Next big night: '+evTitle(big)+' on '+dayName(big.date).replace(/, \d{4}$/,'')+tm+(g&&g.venue?' at '+g.venue:'')+' ('+daysAway(big.date).toLowerCase()+')');}
+  if(big){const g=gigs.find(x=>'hqbig_'+x.id===big.id),tm=big.time?', '+fmtTime(big.time):'';L.push('Next venue event: '+evTitle(big)+' on '+dayName(big.date).replace(/, \d{4}$/,'')+tm+(g&&g.venue?' at '+g.venue:'')+' ('+daysAway(big.date).toLowerCase()+')');}
   const w=winLines(m,false);
   if(w.length)L.push('Best Dressed winners so far this month:\n'+w.map(x=>'- '+x).join('\n'));
   L.push('Footer: belladonnanights.com');
@@ -2609,13 +2595,13 @@ $('view').addEventListener('click',e=>{const el=e.target.closest('[data-md]');if
 const GIGTASKS=['Refresh profile photos and add a short video from a recent night','Update description, packages and prices','Check availability and calendar','Answer every message and lead','Ask recent private-event clients for a review','Add one new photo or clip from this month'];
 const LISTING_SEED=[
   ['gigsalad','GigSalad','Gig site',GIGTASKS],['thumbtack','Thumbtack','Gig site',GIGTASKS],['thebash','The Bash','Gig site',GIGTASKS],
-  ['google','Google Business Profile','Search & maps',['Post an update or upcoming big night','Add new photos','Reply to reviews','Check hours, links and info','Ask for reviews']],
+  ['google','Google Business Profile','Search & maps',['Post an update or upcoming venue event','Add new photos','Reply to reviews','Check hours, links and info','Ask for reviews']],
   ['yelp','Yelp','Search & maps',['Check business info and photos','Reply to reviews']],
   ['apple','Apple Business Connect','Search & maps',['Check info and photos','Add this month\'s showcase or event']],
   ['fbpage','Facebook Page','Social',['Check Page info, hours and links','Update the cover photo and pinned post','Answer messages and reviews']],
   ['igbio','Instagram bio and Highlights','Social',['Check bio and link','Refresh Highlights (weekly nights, Best Dressed, FAQ)']],
   ['website','belladonnanights.com','Your own site',['Update the schedule page','Check links and forms still work','Swap in new photos']],
-  ['local','Local event calendars and groups','Local',['Post this month\'s big nights to city and local event calendars','Share in local Facebook groups (check each group\'s rules)']]
+  ['local','Local event calendars and groups','Local',['Post this month\'s venue events to city and local event calendars','Share in local Facebook groups (check each group\'s rules)']]
 ];
 let lMonth=todayStr().slice(0,7);
 function listData(){
@@ -2918,7 +2904,7 @@ function tplCard(t){
     ${pseudo?'':`<div class="sec">Prompt for ChatGPT</div>${tpHtml(t)}`}
     ${pseudo?'':`<div class="tools" style="margin:14px 0 0"><button class="btn btn-d" type="button" data-act="tpldel" data-arg="${t.id}">Delete this template</button></div>`}</div></div>`;
 }
-const TPL_TIERS=[['night','Every night (automatic from HQ)'],['week','Every week'],['month','Every month'],['event','Around each big night'],['manual','Every time, not scheduled']];
+const TPL_TIERS=[['night','Every night (automatic from HQ)'],['week','Every week'],['month','Every month'],['event','Around each venue event'],['manual','Every time, not scheduled']];
 function gopenNow(k){const m=(libOv.tplui||{}).gopen||{};return m[k]!==undefined?m[k]:!(k==='batch'||k==='off');}
 function tplGroupBlock(k,label,list){
   const open=tplDue||gopenNow(k);
@@ -2940,7 +2926,7 @@ function tplUseParts(list){
   const rows=bankCadList().concat(libList().filter(e=>!e.id.startsWith('cv_')&&!(MONTHLY_SET_IDS.includes(e.id)&&e.id!=='monthly'))).filter(e=>qHas(tplQ,e.name,e.nick,freqText(e))).map(e=>{const r=ruleOf(e.id),k=r.kind;
     const tier=e.silenced?'off':k==='hq'?'night':(k==='weekday'||k==='nth_week')?'week':(k==='monthly_day'||k==='month_end')?'month':k==='before_event'?'event':'manual';
     return {e,tier,wd:r.weekday===undefined?9:((+r.weekday+6)%7)};});
-  const secs=[['night','Every night (automatic from HQ)'],['week','Every week'],['month','Every month'],['event','Around each big night'],['manual','As needed'],['off','Paused / Retired']];
+  const secs=[['night','Every night (automatic from HQ)'],['week','Every week'],['month','Every month'],['event','Around each venue event'],['manual','As needed'],['off','Paused / Retired']];
   const cats=bankData();
   const cards=secs.map(([k,l])=>{const L=rows.filter(x=>x.tier===k).sort((a,b)=>a.wd-b.wd);
     return L.length?`<div class="sechd" data-act="secfold" data-arg="u:${k}"><span class="st"><span style="font-size:1.2rem;margin-right:10px">${secOpenNow('u:'+k)?'▾':'▸'}</span>${esc(l)}</span><span class="sn">${L.length}</span></div>`+(secOpenNow('u:'+k)?L.map(x=>x.e.bank?(()=>{const c=x.e.cat;return `<div class="meta" style="margin:0 0 -2px;color:var(--gold2)">${esc(freqText(x.e))}</div>`+bankCatHtml(c,cats[c]);})():cadRow(x.e,false)).join(''):''):'';}).join('')
@@ -3165,7 +3151,7 @@ ${top.length?top.join('\n'):'(no numbers yet)'}
 
 Our nights in the next 2 weeks:
 ${nights.length?nights.join('\n'):'(none listed)'}
-${big.length?'\nBig nights coming up:\n'+big.join('\n'):''}
+${big.length?'\nVenue events coming up:\n'+big.join('\n'):''}
 
 Already scheduled in the next 2 weeks (do not repeat these, fill the gaps):
 ${sch.length?sch.join('\n'):'(nothing scheduled)'}
