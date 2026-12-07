@@ -755,9 +755,9 @@ function virtualRows(){
   const have=new Set(posts.map(p=>p.id)),from=addDays(todayStr(),-1),out=[];
   /* special events on the HQ schedule (any gig whose kind says "event") show up on the Events tab as venue events, automatically */
   gigs.forEach(g=>{
-    if(!g.date||g.date<from||g.status==='cancelled'||!/event/i.test(g.kind||''))return;
+    if(!g.date||g.date<from||g.status==='cancelled'||!(g.bigNight||/event/i.test(g.kind||'')))return;
     const id='g_'+g.id+'_ev';if(have.has(id)||((libOv.hide||{}).ids||[]).includes(id))return;
-    const nm=String(g.title||g.name||g.theme||g.event||g.kind||'Event').trim(),v=g.venue||'';
+    const nm=String(g.bigName||g.title||g.name||g.theme||g.event||g.kind||'Event').trim(),v=g.venue||'';
     out.push({id,date:g.date,time:t24(g.time)||'',type:'big',title:'Venue event: '+nm+(v?' at '+v:''),platform:'',caption:'',imageUrl:'',notes:'From the HQ schedule'+((g.host&&g.host!=='Unassigned')?'. Host: '+g.host:''),created:false,posted:false,auto:true,hqSched:true});
   });
   gigs.forEach(g=>{
@@ -915,7 +915,9 @@ function evChecklist(p){
 function evProgress(p){const L=setFor(p).tasks,n=L.filter(x=>(p.tasks||{})[x.k]).length;return [n,L.length];}
 /* ── VENUE EVENTS TAB: every venue event, collapsed, soonest first. HQ shows this same list and saves to the same records. ── */
 let evVenue='',evOpen={};
-const evVenueOf=p=>{const m=/\sat\s(.+)$/.exec(evTitle(p));return m?m[1].trim():'';};
+const evGigOf=p=>{const m=/^g_(.+)_ev$/.exec(p.id||'');return m?gigs.find(x=>String(x.id)===m[1]):null;};
+const evName=p=>{const g=evGigOf(p);if(g&&(g.bigName||g.title))return String(g.bigName||g.title).trim();return evTitle(p).replace(/\s+at\s+[^]+$/,'');};
+const evVenueOf=p=>{const g=evGigOf(p);if(g&&g.venue)return String(g.venue).trim();const m=/\sat\s(.+)$/.exec(evTitle(p));return m?m[1].trim():'';};
 function vEventsTab(){
   const all=upcomingEvents().slice().sort(sortFn),venues=[...new Set(all.map(evVenueOf).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
   if(evVenue&&!venues.includes(evVenue))evVenue='';
@@ -923,8 +925,8 @@ function vEventsTab(){
   let body;
   if(!evs.length)body='<div class="card"><div class="empty">No upcoming venue events. Events on the HQ schedule and campaigns appear here by themselves.</div></div>';
   else body=evs.map(p=>{const[n,tot]=evProgress(p),open=!!evOpen[p.id];
-    return `<div class="card" style="padding:12px 16px;margin-bottom:8px"><div data-act="evtog" data-arg="${esc(p.id)}" style="cursor:pointer;display:flex;gap:10px;align-items:center"><span style="color:var(--gold2);width:12px">${open?'▾':'▸'}</span><div style="flex:1;min-width:0"><div class="nick">${esc(daysAway(p.date))} · ${esc(dayName(p.date))}</div><b style="font-weight:600;font-size:13px">${esc(evTitle(p))}</b></div><div class="meta" style="margin:0;white-space:nowrap">${n} of ${tot} done</div></div>`+
-      (open?`<div class="prog" style="margin:10px 0 4px"><i style="width:${Math.round(n/tot*100)}%"></i></div><div class="meta" style="margin-bottom:8px">Checklist: <select class="mini" data-kind="${esc(p.id)}">${Object.entries(getSets()).map(([k,v])=>`<option value="${k}" ${setFor(p)===v?'selected':''}>${esc(v.name)}</option>`).join('')}</select></div>${evChecklist(p)}<div class="acts" style="margin-top:10px"><button class="btn btn-g" data-act="evopen" data-arg="${esc(p.id)}">Edit event</button></div>`:'')+`</div>`;}).join('');
+    return `<div class="card" style="padding:12px 16px;margin-bottom:8px"><div data-act="evtog" data-arg="${esc(p.id)}" style="cursor:pointer;display:flex;gap:10px;align-items:center"><span style="color:var(--gold2);width:12px">${open?'▾':'▸'}</span><div style="flex:1;min-width:0"><div class="nick">${esc(daysAway(p.date))} · ${esc(dayName(p.date))}</div><b style="font-weight:600;font-size:13px">${esc(evName(p))}</b>${evVenueOf(p)?`<span class="meta" style="margin:0 0 0 8px">${esc(evVenueOf(p))}</span>`:''}</div><div class="meta" style="margin:0;white-space:nowrap">${n} of ${tot} done</div></div>`+
+      (open?`<div class="prog" style="margin:10px 0 4px"><i style="width:${Math.round(n/tot*100)}%"></i></div>${evChecklist(p)}<div class="acts" style="margin-top:10px"><button class="btn btn-g" data-act="evopen" data-arg="${esc(p.id)}">Edit event</button></div>`:'')+`</div>`;}).join('');
   $('view').innerHTML=head('Venue Events at '+esc(evVenue||'all venues'),'Every upcoming venue event, soonest first, and everything each one needs. Click one to open it.')+
     `<div class="bar"><select class="mini" id="evven"><option value="">All venues</option>${venues.map(v=>`<option value="${esc(v)}" ${v===evVenue?'selected':''}>${esc(v)}</option>`).join('')}</select><div class="sp"></div><button class="btn btn-g" data-act="edtasks">Edit checklists</button></div>`+body;
 }
