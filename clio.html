@@ -551,7 +551,7 @@ function buildSeed(){
       case 'K3':type='count';title='Countdown, 3 days: '+rest;time='12:00';break;
       case 'K0':type='count';title='Countdown, day of: '+rest;time='12:00';break;
       case 'R':type='recap';title='Monthly recap: '+rest;time='12:00';break;
-      case 'B':type='big';title='Venue event: '+rest;time='';break;
+      case 'B':type='big';title='Venue Event: '+rest;time='';break;
       default:return;
     }
     if(hasAt)time=atTime||'';
@@ -758,7 +758,7 @@ function virtualRows(){
     if(!g.date||g.date<from||g.status==='cancelled'||!(g.bigNight||/event/i.test(g.kind||'')))return;
     const id='g_'+g.id+'_ev';if(have.has(id)||((libOv.hide||{}).ids||[]).includes(id))return;
     const nm=String(g.bigName||g.title||g.name||g.theme||g.event||g.kind||'Event').trim(),v=g.venue||'';
-    out.push({id,date:g.date,time:t24(g.time)||'',type:'big',title:'Venue event: '+nm+(v?' at '+v:''),platform:'',caption:'',imageUrl:'',notes:'From the HQ schedule'+((g.host&&g.host!=='Unassigned')?'. Host: '+g.host:''),created:false,posted:false,auto:true,hqSched:true});
+    out.push({id,date:g.date,time:t24(g.time)||'',type:'big',title:'Venue Event: '+nm+(v?' at '+v:''),platform:'',caption:'',imageUrl:'',notes:'From the HQ schedule'+((g.host&&g.host!=='Unassigned')?'. Host: '+g.host:''),created:false,posted:false,auto:true,hqSched:true});
   });
   gigs.forEach(g=>{
     if(!isPublicGig(g)||g.date<from)return;
@@ -898,20 +898,46 @@ const EVENT_TASKS=[
   {k:'print',t:'Design printable flyer',d:21},
   {k:'hang',t:'Do flyer hang routes',d:14}
 ];
-const evTitle=p=>p.title.replace(/^(?:Big night|Venue event):\s*/i,'');
+const evTitle=p=>p.title.replace(/^(?:Big night|Venue Event):\s*/i,'');
 function upcomingEvents(){const t=todayStr();return (vposts.length?vposts:posts).filter(p=>p.type==='big'&&p.date>=t).sort(sortFn);}
 function daysAway(d){const n=Math.round((new Date(d+'T12:00:00')-new Date(todayStr()+'T12:00:00'))/864e5);return n===0?'Today':n===1?'Tomorrow':n+' days away';}
-function getSets(){const s=(libOv.eventTasks||{}).sets;return (s&&Object.keys(s).length)?s:{default:{name:'Venue event',tasks:EVENT_TASKS}};}
-function setFor(p){const S=getSets();return S[p.evKind]||S[Object.keys(S)[0]];}
+function getSets(){
+  const x=(libOv.eventTasks||{}).sets,B=(x&&Object.keys(x).length)?x:{default:{name:'Venue Event',tasks:EVENT_TASKS}},S={...B};
+  const first=B.ticketed||B[Object.keys(B)[0]];
+  if(!S.ticketed)S.ticketed={name:'Ticketed',tasks:first.tasks};
+  if(!S.nonticketed)S.nonticketed={name:'Non-ticketed',tasks:S.ticketed.tasks.filter(t=>!/ticket|wix/i.test(t.t||''))};
+  return S;
+}
+function evKindOf(p){const S=getSets();return (p.evKind&&p.evKind!=='default'&&S[p.evKind])?p.evKind:'ticketed';}
+function setFor(p){return getSets()[evKindOf(p)];}
+function evTkToggle(p){
+  const k=evKindOf(p),b=(id,l)=>`<button type="button" class="btn ${k===id?'btn-p':'btn-g'}" style="padding:3px 10px;font-size:10px" data-act="evtk" data-arg="${esc(p.id)}|${id}">${l}</button>`;
+  return `<div style="display:flex;gap:4px;margin-right:10px">${b('ticketed','Ticketed')}${b('nonticketed','Non-ticketed')}</div>`;
+}
 function evChecklist(p){
   const t=todayStr(),tk=p.tasks||{};let lastG='';
   return setFor(p).tasks.map(x=>{
     const due=addDays(p.date,-x.d),done=!!tk[x.k],late=!done&&due<t;
     const g=x.g&&x.g!==lastG?`<div class="lbl" style="margin:10px 0 2px">${esc(x.g)}</div>`:'';lastG=x.g||'';
     const label=x.g?x.t.replace(/^Make event flyer:\s*/,''):x.t;
-    return g+`<div class="row ${done?'done':''} " style="cursor:pointer;${x.g?'margin-left:14px;':''}" data-act="task" data-arg="${esc(p.id)}|${x.k}"><input type="checkbox" ${done?'checked':''} style="pointer-events:none"/><div class="rt">${esc(label)}</div><div class="has" style="display:block">${done?'Done':'Do by '+(late?'':'')+new Date(due+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'})}</div></div>`;
+    const row=`<div class="row ${done?'done':''} " style="cursor:pointer;${x.g?'margin-left:14px;':''}" data-act="task" data-arg="${esc(p.id)}|${x.k}"><input type="checkbox" ${done?'checked':''} style="pointer-events:none"/><div class="rt">${esc(label)}</div><div class="has" style="display:block">${done?'Done':'Do by '+(late?'':'')+new Date(due+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'})}</div></div>`;
+    return g+evRow(p,x,row);
   }).join('');
 }
+let evSubOpen={};
+const EV_SUBS={disc:{label:'Post titles',n:3},groups:{label:'Group titles',n:1}};
+function evSubList(p,k){const l=(p.subs||{})[k];return Array.isArray(l)&&l.length?l:Array(EV_SUBS[k].n).fill('');}
+function evRow(p,x,row){
+  const cfg=EV_SUBS[x.k];if(!cfg)return row;
+  const L=evSubList(p,x.k),open=!!evSubOpen[p.id+x.k],filled=L.filter(v=>String(v).trim()).length;
+  let h=`<div style="margin:2px 0 6px 14px"><div data-act="evsubtog" data-arg="${esc(p.id)}|${x.k}" style="cursor:pointer;font-size:11px;color:var(--gold2);padding:3px 2px">${open?'▾':'▸'} ${cfg.label} <span class="meta" style="margin:0">(${filled} entered)</span></div>`;
+  if(open){
+    h+=L.map((v,i)=>`<div style="display:flex;gap:6px;margin:4px 0 0 14px"><input type="text" style="flex:1" value="${esc(v)}" data-sub="${esc(p.id)}|${x.k}|${i}"/><button type="button" class="btn btn-g" style="padding:2px 9px" data-act="evsubdel" data-arg="${esc(p.id)}|${x.k}|${i}">×</button></div>`).join('');
+    h+=`<div style="margin:6px 0 0 14px"><button type="button" class="btn btn-g" style="font-size:10px;padding:3px 10px" data-act="evsubadd" data-arg="${esc(p.id)}|${x.k}">+ Add another</button></div>`;
+  }
+  return row+h+'</div>';
+}
+function evSubSave(id,k,fn){const p=vposts.find(x=>x.id===id);if(!p)return;const L=evSubList(p,k).slice();fn(L);persist({...p,subs:{...(p.subs||{}),[k]:L}});}
 function evProgress(p){const L=setFor(p).tasks,n=L.filter(x=>(p.tasks||{})[x.k]).length;return [n,L.length];}
 /* ── VENUE EVENTS TAB: every venue event, collapsed, soonest first. HQ shows this same list and saves to the same records. ── */
 let evVenue='',evOpen={};
@@ -925,7 +951,7 @@ function vEventsTab(){
   let body;
   if(!evs.length)body='<div class="card"><div class="empty">No upcoming venue events. Events on the HQ schedule and campaigns appear here by themselves.</div></div>';
   else body=evs.map(p=>{const[n,tot]=evProgress(p),open=!!evOpen[p.id];
-    return `<div class="card" style="padding:12px 16px;margin-bottom:8px"><div data-act="evtog" data-arg="${esc(p.id)}" style="cursor:pointer;display:flex;gap:10px;align-items:center"><span style="color:var(--gold2);width:12px">${open?'▾':'▸'}</span><div style="flex:1;min-width:0"><div class="nick">${esc(daysAway(p.date))} · ${esc(dayName(p.date))}</div><b style="font-weight:600;font-size:13px">${esc(evName(p))}</b>${evVenueOf(p)?`<span class="meta" style="margin:0 0 0 8px">${esc(evVenueOf(p))}</span>`:''}</div><div class="meta" style="margin:0;white-space:nowrap">${n} of ${tot} done</div></div>`+
+    return `<div class="card" style="padding:12px 16px;margin-bottom:8px"><div data-act="evtog" data-arg="${esc(p.id)}" style="cursor:pointer;display:flex;gap:10px;align-items:center"><span style="color:var(--gold2);width:12px">${open?'▾':'▸'}</span><div style="flex:1;min-width:0"><div class="nick">${esc(daysAway(p.date))} · ${esc(dayName(p.date))}</div><b style="font-weight:600;font-size:13px">${esc(evName(p))}</b>${evVenueOf(p)?`<span class="meta" style="margin:0 0 0 8px">${esc(evVenueOf(p))}</span>`:''}</div>${evTkToggle(p)}<div class="meta" style="margin:0;white-space:nowrap">${n} of ${tot} done</div></div>`+
       (open?`<div class="prog" style="margin:10px 0 4px"><i style="width:${Math.round(n/tot*100)}%"></i></div>${evChecklist(p)}<div class="acts" style="margin-top:10px"><button class="btn btn-g" data-act="evopen" data-arg="${esc(p.id)}">Edit event</button></div>`:'')+`</div>`;}).join('');
   $('view').innerHTML=head('Venue Events at '+esc(evVenue||'all venues'),'Every upcoming venue event, soonest first, and everything each one needs. Click one to open it.')+
     `<div class="bar"><select class="mini" id="evven"><option value="">All venues</option>${venues.map(v=>`<option value="${esc(v)}" ${v===evVenue?'selected':''}>${esc(v)}</option>`).join('')}</select><div class="sp"></div><button class="btn btn-g" data-act="edtasks">Edit checklists</button></div>`+body;
@@ -1146,7 +1172,7 @@ function vStudio(){
 /* ── ECHO ── */
 let echoF='need';
 function engage(p){const s=p.stats||{};return (+s.likes||0)+(+s.comments||0)+(+s.shares||0);}
-/* ── VENUE EVENTS FROM HQ / PLANNER: any gig_schedule entry ticked "Venue event" becomes a Venue Event post here ── */
+/* ── VENUE EVENTS FROM HQ / PLANNER: any gig_schedule entry ticked "Venue Event" becomes a Venue Event post here ── */
 let gigsLoaded=false,postsLoaded=false,libLoaded=false,bigTimer=null;
 function bigSoon(){clearTimeout(bigTimer);bigTimer=setTimeout(()=>{syncBigNights().catch(e=>console.warn('venue events sync:',e)).then(()=>autoFillCheck());},1200);}
 async function rawDel(id){posts=posts.filter(p=>p.id!==id);if(mode==='cloud')await fs.deleteDoc(fs.doc(db,COL_POSTS,id));}
@@ -1161,12 +1187,12 @@ function campNights(){
   });
   return out;
 }
-const campTitle=c=>'Venue event: '+(c.wtheme||c.theme||'Campaign night')+' with '+c.sponsor+(c.venue?' at '+c.venue:'');
+const campTitle=c=>'Venue Event: '+(c.wtheme||c.theme||'Campaign night')+' with '+c.sponsor+(c.venue?' at '+c.venue:'');
 async function syncBigNights(){
   if(mode!=='cloud'||!user||!gigsLoaded||!postsLoaded||!libLoaded)return;
-  const t=todayStr(),evOf=p=>p.title.replace(/^(?:Big night|Venue event):\s*/i,'');
+  const t=todayStr(),evOf=p=>p.title.replace(/^(?:Big night|Venue Event):\s*/i,'');
   let changed=false;
-  for(const p of posts.filter(x=>x.type==='big'&&/^Big night:/i.test(x.title||''))){quietSave({...p,title:p.title.replace(/^Big night:/i,'Venue event:')});changed=true;}
+  for(const p of posts.filter(x=>x.type==='big'&&/^(?:Big night|Venue event):/.test(x.title||''))){quietSave({...p,title:p.title.replace(/^(?:Big night|Venue event):/,'Venue Event:')});changed=true;}
   /* one-time clean out: every unposted venue event, countdown and event cover from the old campaigns */
   if(!(libOv.migr||{}).campV1){
     for(const p of posts.filter(x=>['big','count','cover'].includes(x.type)&&!x.posted&&!x.hqFb)){await rawDel(p.id);changed=true;}
@@ -1179,7 +1205,7 @@ async function syncBigNights(){
     const c=want.get(p.id);
     if(!c){if(p.posted||p.created)continue;for(const d of depsOf(evOf(p)).filter(x=>!x.created))await rawDel(d.id);await rawDel(p.id);changed=true;continue;}
     const title=campTitle(c);
-    if(p.title!==title||p.date!==c.date){
+    if(String(p.title).toLowerCase()!==title.toLowerCase()||p.date!==c.date){
       for(const d of depsOf(evOf(p)))await rawDel(d.id);
       quietSave({...p,title,date:c.date});changed=true;
     }
@@ -1497,6 +1523,7 @@ $('view').addEventListener('change',e=>{
   else if(e.target.dataset.stat){const p=posts.find(x=>x.id===e.target.dataset.stat);if(p){const v=parseInt(String(e.target.value).replace(/[^\d]/g,''))||0;e.target.value=v||'';quietSave({...p,stats:{...(p.stats||{}),[e.target.dataset.f]:v}});toast('Saved');}}
   else if(e.target.dataset.ts){const S={...getTagSets()},id=e.target.dataset.ts;if(S[id]){S[id]={...S[id],[e.target.dataset.f]:e.target.value.trim()};saveTagSets(S);}}
   else if(e.target.id==='evven'){evVenue=e.target.value;render();}
+  else if(e.target.dataset.sub){const[id,k,i]=e.target.dataset.sub.split('|');evSubSave(id,k,L=>{L[+i]=e.target.value.trim();});}
   else if(e.target.dataset.kind){const p=vposts.find(x=>x.id===e.target.dataset.kind);if(p)persist({...p,evKind:e.target.value});}
   else if(e.target.dataset.api){const u=normApi(e.target.value);if(u||!e.target.value.trim()){setApi(u);}else toast('That does not look like an address');}
   else if(e.target.dataset.secn!==undefined){const old=e.target.dataset.secn,nm=e.target.value.trim();if(!nm||nm===old){render();return;}
@@ -1542,6 +1569,10 @@ function act(a,arg){
   else if(a==='delrow'){const p=posts.find(x=>x.id===arg);if(p&&confirm('Delete "'+p.title+'"? This cannot be undone.')){removePost(arg);toast('Deleted');}}
   else if(a==='task'){const[id,k]=arg.split('|'),p=vposts.find(x=>x.id===id);if(p){const tk={...(p.tasks||{})};if(tk[k])delete tk[k];else tk[k]=true;persist({...p,tasks:tk});}}
   else if(a==='evtog'){evOpen[arg]=!evOpen[arg];render();}
+  else if(a==='evsubtog'){const[id,k]=arg.split('|');evSubOpen[id+k]=!evSubOpen[id+k];render();}
+  else if(a==='evsubadd'){const[id,k]=arg.split('|');evSubOpen[id+k]=true;evSubSave(id,k,L=>{L.push('');});}
+  else if(a==='evsubdel'){const[id,k,i]=arg.split('|');evSubSave(id,k,L=>{L.splice(+i,1);if(!L.length)L.push('');});}
+  else if(a==='evtk'){const[id,k]=arg.split('|'),p=vposts.find(x=>x.id===id);if(p)persist({...p,evKind:k});}
   else if(a==='evopen'){openEdit(arg);}
   else if(a==='edtasks')openTasks();
   else if(a==='libnew')openLibEdit(null);
@@ -3153,7 +3184,7 @@ ${top.length?top.join('\n'):'(no numbers yet)'}
 
 Our nights in the next 2 weeks:
 ${nights.length?nights.join('\n'):'(none listed)'}
-${big.length?'\nVenue events coming up:\n'+big.join('\n'):''}
+${big.length?'\nVenue Events coming up:\n'+big.join('\n'):''}
 
 Already scheduled in the next 2 weeks (do not repeat these, fill the gaps):
 ${sch.length?sch.join('\n'):'(nothing scheduled)'}
