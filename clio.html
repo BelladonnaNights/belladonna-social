@@ -927,7 +927,7 @@ function evChecklist(p){
     return g+evRow(p,x,row);
   }).join('');
 }
-function gigPicksTxt(s){const f=a=>(a||[]).filter(x=>x&&x.name).map(x=>x.name).join(', ');const o=[];if(f(s.bingoPicks))o.push('Bingo: '+f(s.bingoPicks));if(f(s.triviaPicks))o.push('Trivia: '+f(s.triviaPicks));return o.join(' \u00B7 ');}
+function gigPicksTxt(s){const f=a=>(a||[]).filter(x=>x&&x.name).map(x=>x.name).join(', ');const o=[];if(f(s.bingoPicks))o.push('Bingo: '+f(s.bingoPicks));if(f(s.triviaPicks))o.push('Trivia: '+f(s.triviaPicks));if(s.karaokePick&&s.karaokePick.name)o.push('Karaoke: '+s.karaokePick.name);return o.join(' \u00B7 ');}
 function evNeedGig(p){const g=evGigOf(p);return g&&hqGigs.find(x=>String(x.id)===String(g.id))||null;}
 function evNeeds(p){const src=evNeedGig(p)||p,id=esc(p.id);
   const one=(k,label,on,r)=>`<label style="display:flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" ${on?'checked':''} data-need="${id}|${k}"/> ${label}</label>${r!=null&&on?`<span>rounds <input type="number" min="1" style="width:56px" value="${r||1}" data-needr="${id}|${k}"/></span>`:''}`;
