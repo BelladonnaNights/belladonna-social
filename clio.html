@@ -219,6 +219,8 @@ input.qbox:focus{border-color:var(--gold)!important;box-shadow:0 0 0 3px var(--g
       <div class="f"><label>Template</label><select id="f-type"></select></div>
       <div class="f"><label>Where</label><input type="text" id="f-plat" placeholder="IG + FB"/></div>
     </div></div>
+    <div id="f-needs"></div>
+    <details id="f-all" style="margin:6px 0"><summary style="cursor:pointer;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold2);padding:6px 0">Post details (caption, image, Buffer, approval)</summary>
     <div id="f-sum" class="card" style="padding:10px 12px;margin-bottom:10px"></div>
     <div class="f"><label>Post Image Description</label><input type="text" id="f-imgtext" list="img-list" autocomplete="off" placeholder="Pick a line from your Content Bank, or type what is on the image" oninput="imgTextPick()"/><datalist id="img-list"></datalist><select id="f-bank" style="display:none"></select></div>
     <div class="checks">
@@ -243,6 +245,7 @@ input.qbox:focus{border-color:var(--gold)!important;box-shadow:0 0 0 3px var(--g
       <textarea id="f-apprn" style="min-height:50px;margin-top:6px"></textarea><div class="meta" style="margin:2px 0 0">Note for changes requested. Only Approved posts will be sent to Buffer when auto-posting is added.</div></div>
     <div class="f" id="f-win" style="display:none"></div>
     <div class="f"><label>Notes</label><input type="text" id="f-notes"/></div>
+    </details>
     </details>
     <div class="acts">
       <button class="btn btn-d" id="f-del" onclick="delPost()">Delete</button>
@@ -924,23 +927,35 @@ function evChecklist(p){
     return g+evRow(p,x,row);
   }).join('');
 }
-function evNeeds(p){const g=evGigOf(p);if(!g)return '';const a=[];if(g.needBingo)a.push('Bingo, '+(g.bingoRounds||1)+' round'+((g.bingoRounds||1)>1?'s':''));if(g.needTrivia)a.push('Trivia, '+(g.triviaRounds||1)+' round'+((g.triviaRounds||1)>1?'s':''));if(g.needKaraoke)a.push('Karaoke list');return `<div class="meta" style="margin:4px 0 8px">Needs: ${a.length?esc(a.join(' · ')):'nothing set (set it in HQ, Edit Gig)'}</div>`;}
+function evNeeds(p){const g=evGigOf(p),src=g||p,id=esc(p.id);
+  const one=(k,label,on,r)=>g?(on?`<span>${label}${r!=null?', '+(r||1)+' round'+((r||1)>1?'s':''):''}</span>`:''):`<label style="display:flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" ${on?'checked':''} data-need="${id}|${k}"/> ${label}</label>${r!=null&&on?`<span>rounds <input type="number" min="1" style="width:56px" value="${r||1}" data-needr="${id}|${k}"/></span>`:''}`;
+  const parts=[one('bingo','Bingo',!!src.needBingo,src.bingoRounds||1),one('trivia','Trivia',!!src.needTrivia,src.triviaRounds||1),one('karaoke','Karaoke list',!!src.needKaraoke,null)].join('');
+  return `<div class="meta" style="margin:6px 0 8px;display:flex;gap:14px;align-items:center;flex-wrap:wrap"><b>Needs</b>${g?(parts.replace(/<\/?span>/g,'')?parts:'<span>nothing set (set it in HQ, Edit Gig)</span>'):parts}</div>`;}
+function evNeedSave(id,patch){const p=vposts.find(x=>x.id===id);return p?persist({...p,...patch}):Promise.resolve();}
+function evNeedChange(t){if(t.dataset.need){const[id,k]=t.dataset.need.split('|'),K=k==='bingo'?'Bingo':k==='trivia'?'Trivia':'Karaoke',pt={['need'+K]:t.checked};if(k!=='karaoke')pt[k+'Rounds']=t.checked?1:0;return evNeedSave(id,pt);}
+  const[id,k]=t.dataset.needr.split('|');return evNeedSave(id,{[k+'Rounds']:Math.max(1,parseInt(t.value)||1)});}
 let evSubOpen={};
-const EV_SUBS={disc:{label:'Post titles',n:3},groups:{label:'Group titles',n:1}};
-function evSubList(p,k){const l=(p.subs||{})[k];return Array.isArray(l)&&l.length?l:Array(EV_SUBS[k].n).fill('');}
+const EV_SUBS={disc:{label:'Post titles',n:3,from:14,to:2},groups:{label:'Group titles',n:3,from:10,to:2}};
+function evSubList(p,k){const n=EV_SUBS[k].n,l=Array.isArray((p.subs||{})[k])?(p.subs[k]).slice():[];while(l.length<n)l.push('');return l;}
+function evSubDone(p,k){const L=evSubList(p,k),d=((p.subsDone||{})[k])||[];return L.map((_,i)=>d[i]===true?'done':(d[i]||''));}
+function evSubDue(p,k,i,n){const c=EV_SUBS[k],off=n<2?c.from:c.from-Math.round(i*(c.from-c.to)/(n-1));return addDays(p.date,-off);}
 function evRow(p,x,row){
   const cfg=EV_SUBS[x.k];if(!cfg)return row;
-  const L=evSubList(p,x.k),open=!!evSubOpen[p.id+x.k],filled=L.filter(v=>String(v).trim()).length;
-  let h=`<div style="margin:2px 0 6px 14px"><div data-act="evsubtog" data-arg="${esc(p.id)}|${x.k}" style="cursor:pointer;font-size:11px;color:var(--gold2);padding:3px 2px">${open?'▾':'▸'} ${cfg.label} <span class="meta" style="margin:0">(${filled} entered, ${L.filter((v,i)=>String(v).trim()&&evSubDone(p,x.k)[i]).length} posted)</span></div>`;
+  const L=evSubList(p,x.k),D=evSubDone(p,x.k),open=!!evSubOpen[p.id+x.k],filled=L.filter(v=>String(v).trim()).length,t=todayStr();
+  let h=`<div style="margin:2px 0 6px 14px"><div data-act="evsubtog" data-arg="${esc(p.id)}|${x.k}" style="cursor:pointer;font-size:11px;color:var(--gold2);padding:3px 2px">${open?'▾':'▸'} ${cfg.label} <span class="meta" style="margin:0">(${filled} entered, ${L.filter((v,i)=>String(v).trim()&&D[i]).length} posted)</span></div>`;
   if(open){
-    const D=evSubDone(p,x.k);
-    h+=L.map((v,i)=>`<div style="display:flex;gap:6px;align-items:center;margin:4px 0 0 14px"><input type="checkbox" title="Posted" ${D[i]?'checked':''} style="width:18px;height:18px;flex:none;cursor:pointer" data-subchk="${esc(p.id)}|${x.k}|${i}"/><input type="text" style="flex:1;${D[i]?'text-decoration:line-through;opacity:.6;':''}" value="${esc(v)}" data-sub="${esc(p.id)}|${x.k}|${i}"/><button type="button" class="btn btn-g" style="padding:2px 9px" data-act="evsubdel" data-arg="${esc(p.id)}|${x.k}|${i}">×</button></div>`).join('');
+    h+=L.map((v,i)=>{const due=evSubDue(p,x.k,i,L.length),late=!D[i]&&due<t,dv=/^\d{4}-/.test(D[i])?D[i]:'';
+      const left=D[i]?`<span class="meta" style="margin:0;width:78px;flex:none">Posted</span>`:`<span class="meta" style="margin:0;width:78px;flex:none;${late?'color:#c0584f;font-weight:700':''}">Due ${esc(new Date(due+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}))}</span>`;
+      return `<div style="display:flex;gap:6px;align-items:center;margin:4px 0 0 14px">${left}<input type="checkbox" title="Posted" ${D[i]?'checked':''} style="width:18px;height:18px;flex:none;cursor:pointer" data-subchk="${esc(p.id)}|${x.k}|${i}"/><input type="text" style="flex:1;${D[i]?'text-decoration:line-through;opacity:.6;':''}" value="${esc(v)}" data-sub="${esc(p.id)}|${x.k}|${i}"/><input type="date" title="Date posted" style="width:auto;flex:none" value="${esc(dv)}" data-subdate="${esc(p.id)}|${x.k}|${i}"/><button type="button" class="btn btn-g" style="padding:2px 9px" data-act="evsubdel" data-arg="${esc(p.id)}|${x.k}|${i}">×</button></div>`;}).join('');
     h+=`<div style="margin:6px 0 0 14px"><button type="button" class="btn btn-g" style="font-size:10px;padding:3px 10px" data-act="evsubadd" data-arg="${esc(p.id)}|${x.k}">+ Add another</button></div>`;
   }
   return row+h+'</div>';
 }
-function evSubDone(p,k){const L=evSubList(p,k),d=((p.subsDone||{})[k])||[];return L.map((_,i)=>!!d[i]);}
-function evSubSave(id,k,fn){const p=vposts.find(x=>x.id===id);if(!p)return;const L=evSubList(p,k).slice(),D=evSubDone(p,k);fn(L,D);persist({...p,subs:{...(p.subs||{}),[k]:L},subsDone:{...(p.subsDone||{}),[k]:D}});}
+function evSubSave(id,k,fn){const p=vposts.find(x=>x.id===id);if(!p)return;const L=evSubList(p,k),D=evSubDone(p,k).map(v=>v==='done'?true:v);fn(L,D);persist({...p,subs:{...(p.subs||{}),[k]:L},subsDone:{...(p.subsDone||{}),[k]:D}});}
+function evReminders(){const by={},t=todayStr();
+  upcomingEvents().forEach(p=>{const keys=setFor(p).tasks.map(x=>x.k);['disc','groups'].forEach(k=>{if(!keys.includes(k))return;const L=evSubList(p,k),D=evSubDone(p,k);
+    L.forEach((v,i)=>{if(D[i])return;const due=evSubDue(p,k,i,L.length);(by[due]=by[due]||[]).push({late:due<t,txt:(k==='disc'?'FB discussion: ':'FB groups: ')+(String(v).trim()||'post '+(i+1)),tip:evName(p)});});});});
+  return by;}
 function evProgress(p){const L=setFor(p).tasks,n=L.filter(x=>(p.tasks||{})[x.k]).length;return [n,L.length];}
 /* ── VENUE EVENTS TAB: every venue event, collapsed, soonest first. HQ shows this same list and saves to the same records. ── */
 let evVenue='',evOpen={};
@@ -1526,7 +1541,10 @@ $('view').addEventListener('change',e=>{
   else if(e.target.dataset.stat){const p=posts.find(x=>x.id===e.target.dataset.stat);if(p){const v=parseInt(String(e.target.value).replace(/[^\d]/g,''))||0;e.target.value=v||'';quietSave({...p,stats:{...(p.stats||{}),[e.target.dataset.f]:v}});toast('Saved');}}
   else if(e.target.dataset.ts){const S={...getTagSets()},id=e.target.dataset.ts;if(S[id]){S[id]={...S[id],[e.target.dataset.f]:e.target.value.trim()};saveTagSets(S);}}
   else if(e.target.id==='evven'){evVenue=e.target.value;render();}
-  else if(e.target.dataset.subchk){const[id,k,i]=e.target.dataset.subchk.split('|');evSubSave(id,k,(L,D)=>{D[+i]=e.target.checked;});}
+  else if(e.target.dataset.need){const[id,k]=e.target.dataset.need.split('|'),K=k==='bingo'?'Bingo':k==='trivia'?'Trivia':'Karaoke',pt={['need'+K]:e.target.checked};if(k!=='karaoke')pt[k+'Rounds']=e.target.checked?1:0;evNeedSave(id,pt);}
+  else if(e.target.dataset.needr){const[id,k]=e.target.dataset.needr.split('|');evNeedSave(id,{[k+'Rounds']:Math.max(1,parseInt(e.target.value)||1)});}
+  else if(e.target.dataset.subchk){const[id,k,i]=e.target.dataset.subchk.split('|');evSubSave(id,k,(L,D)=>{D[+i]=e.target.checked?todayStr():'';});}
+  else if(e.target.dataset.subdate){const[id,k,i]=e.target.dataset.subdate.split('|');evSubSave(id,k,(L,D)=>{D[+i]=e.target.value||'';});}
   else if(e.target.dataset.sub){const[id,k,i]=e.target.dataset.sub.split('|');evSubSave(id,k,L=>{L[+i]=e.target.value.trim();});}
   else if(e.target.dataset.kind){const p=vposts.find(x=>x.id===e.target.dataset.kind);if(p)persist({...p,evKind:e.target.value});}
   else if(e.target.dataset.api){const u=normApi(e.target.value);if(u||!e.target.value.trim()){setApi(u);}else toast('That does not look like an address');}
@@ -1574,8 +1592,8 @@ function act(a,arg){
   else if(a==='task'){const[id,k]=arg.split('|'),p=vposts.find(x=>x.id===id);if(p){const tk={...(p.tasks||{})};if(tk[k])delete tk[k];else tk[k]=true;persist({...p,tasks:tk});}}
   else if(a==='evtog'){evOpen[arg]=!evOpen[arg];render();}
   else if(a==='evsubtog'){const[id,k]=arg.split('|');evSubOpen[id+k]=!evSubOpen[id+k];render();}
-  else if(a==='evsubadd'){const[id,k]=arg.split('|');evSubOpen[id+k]=true;evSubSave(id,k,(L,D)=>{L.push('');D.push(false);});}
-  else if(a==='evsubdel'){const[id,k,i]=arg.split('|');evSubSave(id,k,(L,D)=>{L.splice(+i,1);D.splice(+i,1);if(!L.length){L.push('');D.push(false);}});}
+  else if(a==='evsubadd'){const[id,k]=arg.split('|');evSubOpen[id+k]=true;evSubSave(id,k,(L,D)=>{L.push('');D.push('');});}
+  else if(a==='evsubdel'){const[id,k,i]=arg.split('|');evSubSave(id,k,(L,D)=>{if(L.length<=EV_SUBS[k].n){L[+i]='';D[+i]='';}else{L.splice(+i,1);D.splice(+i,1);}});}
   else if(a==='evtk'){const[id,k]=arg.split('|'),p=vposts.find(x=>x.id===id);if(p)persist({...p,evKind:k});}
   else if(a==='evopen'){openEdit(arg);}
   else if(a==='edtasks')openTasks();
@@ -1696,6 +1714,8 @@ function openEdit(id,presetDate){
   const p=id?vposts.find(x=>x.id===id):{date:presetDate||todayStr(),time:'12:00',type:'weekly',title:'',platform:'IG + FB',caption:'',imageUrl:'',notes:'',created:false,posted:false};
   $('mt').textContent=id?'Edit post':'Add post';
   fillForm(p);emberBox(id);
+  {const big=p.type==='big';$('f-all').open=!big;$('f-needs').innerHTML=big?evNeeds(p):'';
+   $('f-needs').onchange=async e=>{const t=e.target;if(t.dataset.need||t.dataset.needr){await evNeedChange(t);const q=vposts.find(x=>x.id===p.id)||p;$('f-needs').innerHTML=evNeeds(q);}};}
   $('f-del').style.display=id?'':'none';
   $('f-enc').style.display=id?'':'none';
   $('f-flowb').style.display=id?'':'none';
@@ -3443,12 +3463,12 @@ function vSchedule(){
   const t=todayStr(),[Y,M]=calMonth.split('-').map(Number),dim=new Date(Y,M,0).getDate(),startDow=(new Date(Y,M-1,1).getDay()+6)%7;
   const list=vposts.filter(p=>!SCH_OUT(p)&&p.date.startsWith(calMonth)).sort(sortFn);
   if(!list.some(p=>p.id===schSel))schSel=(list.find(p=>!p.posted&&p.date>=t)||list[0]||{}).id||'';
-  const by={};list.forEach(p=>{(by[p.date]=by[p.date]||[]).push(p);});
+  const by={};list.forEach(p=>{(by[p.date]=by[p.date]||[]).push(p);});const rem=evReminders();
   const monthTitle=new Date(Y,M-1,1).toLocaleDateString('en-US',{month:'long',year:'numeric'});
   const cells=[];for(let i=0;i<startDow;i++)cells.push(null);for(let d=1;d<=dim;d++)cells.push(Y+'-'+pad(M)+'-'+pad(d));while(cells.length%7)cells.push(null);
   const grid=cells.map(ds=>{
     if(!ds)return '<div></div>';const ps=by[ds]||[];
-    return `<div data-sday="${ds}" style="min-height:96px;border-radius:10px;padding:4px;background:${ds===t?'var(--gold-dim)':'transparent'};border:1px solid ${ds===t?'var(--border-gold)':'var(--border)'}"><div class="meta" style="margin:0 0 3px;font-size:11px;${ds===t?'color:var(--gold2)':''}">${+ds.slice(8)}</div>${ps.length?(()=>{const i=Math.min(schIdx[ds]||0,ps.length-1);return `<div style="position:relative;width:100%;padding-bottom:125%"><div style="position:absolute;inset:0">${schTile(ps[i],false)}</div></div>`+`<div style="display:flex;justify-content:center;gap:4px;margin:5px 0 2px;flex-wrap:wrap">${ps.map((q,k)=>`<i data-act="schcell" data-arg="${ds}|=${k}" title="${esc(q.title)}" style="cursor:pointer;width:9px;height:9px;border-radius:50%;background:${pCol(q)};${k===i?'outline:2px solid var(--gold);outline-offset:1px':''}"></i>`).join('')}</div>${ps.length>1?`<div style="display:flex;justify-content:center;align-items:center;gap:8px"><span data-act="schcell" data-arg="${ds}|-1" style="cursor:pointer;padding:0 6px;color:var(--gold2)">‹</span><span class="meta" style="margin:0;font-size:10px">${i+1}/${ps.length}</span><span data-act="schcell" data-arg="${ds}|+1" style="cursor:pointer;padding:0 6px;color:var(--gold2)">›</span></div>`:''}`;})():''}</div>`;
+    return `<div data-sday="${ds}" style="min-height:96px;border-radius:10px;padding:4px;background:${ds===t?'var(--gold-dim)':'transparent'};border:1px solid ${ds===t?'var(--border-gold)':'var(--border)'}"><div class="meta" style="margin:0 0 3px;font-size:11px;${ds===t?'color:var(--gold2)':''}">${+ds.slice(8)}</div>${ps.length?(()=>{const i=Math.min(schIdx[ds]||0,ps.length-1);return `<div style="position:relative;width:100%;padding-bottom:125%"><div style="position:absolute;inset:0">${schTile(ps[i],false)}</div></div>`+`<div style="display:flex;justify-content:center;gap:4px;margin:5px 0 2px;flex-wrap:wrap">${ps.map((q,k)=>`<i data-act="schcell" data-arg="${ds}|=${k}" title="${esc(q.title)}" style="cursor:pointer;width:9px;height:9px;border-radius:50%;background:${pCol(q)};${k===i?'outline:2px solid var(--gold);outline-offset:1px':''}"></i>`).join('')}</div>${ps.length>1?`<div style="display:flex;justify-content:center;align-items:center;gap:8px"><span data-act="schcell" data-arg="${ds}|-1" style="cursor:pointer;padding:0 6px;color:var(--gold2)">‹</span><span class="meta" style="margin:0;font-size:10px">${i+1}/${ps.length}</span><span data-act="schcell" data-arg="${ds}|+1" style="cursor:pointer;padding:0 6px;color:var(--gold2)">›</span></div>`:''}`;})():''}${(rem[ds]||[]).map(r=>`<div title="${esc(r.tip)}" style="margin:3px 0 0;padding:2px 5px;border-radius:6px;font-size:10px;line-height:1.25;background:${r.late?'#c0584f':'#AC797B'};color:#fff">${esc(r.txt)}</div>`).join('')}</div>`;
   }).join('');
   const ig=vposts.filter(p=>!isMile(p)&&/IG/.test(p.platform||'')&&!/Story/i.test(p.platform||'')&&pImg(p)).sort((a,b)=>sortFn(b,a)).slice(0,15);
   const mdiff=(Y*12+M)-((+t.slice(0,4))*12+(+t.slice(5,7))),mnav=`<div class="mnav" style="margin:0 0 10px"><button class="btn btn-g" data-act="schprev" ${mdiff<=-2?'disabled style="opacity:.35"':''}>‹</button><div class="mt" style="font-size:1.05rem">${esc(monthTitle)}</div><button class="btn btn-g" data-act="schnext" ${mdiff>=4?'disabled style="opacity:.35"':''}>›</button><button class="btn btn-g" data-act="mtoday">Today</button></div>`;
