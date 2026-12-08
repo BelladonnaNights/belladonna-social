@@ -927,11 +927,41 @@ function evChecklist(p){
     return g+evRow(p,x,row);
   }).join('');
 }
-function evNeeds(p){const g=evGigOf(p),src=g||p,id=esc(p.id);
-  const one=(k,label,on,r)=>g?(on?`<span>${label}${r!=null?', '+(r||1)+' round'+((r||1)>1?'s':''):''}</span>`:''):`<label style="display:flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" ${on?'checked':''} data-need="${id}|${k}"/> ${label}</label>${r!=null&&on?`<span>rounds <input type="number" min="1" style="width:56px" value="${r||1}" data-needr="${id}|${k}"/></span>`:''}`;
-  const parts=[one('bingo','Bingo',!!src.needBingo,src.bingoRounds||1),one('trivia','Trivia',!!src.needTrivia,src.triviaRounds||1),one('karaoke','Karaoke list',!!src.needKaraoke,null)].join('');
-  return `<div class="meta" style="margin:6px 0 8px;display:flex;gap:14px;align-items:center;flex-wrap:wrap"><b>Needs</b>${g?(parts.replace(/<\/?span>/g,'')?parts:'<span>nothing set (set it in HQ, Edit Gig)</span>'):parts}</div>`;}
-function evNeedSave(id,patch){const p=vposts.find(x=>x.id===id);return p?persist({...p,...patch}):Promise.resolve();}
+function evNeedGig(p){const g=evGigOf(p);return g&&hqGigs.find(x=>String(x.id)===String(g.id))||null;}
+function evNeeds(p){const src=evNeedGig(p)||p,id=esc(p.id);
+  const one=(k,label,on,r)=>`<label style="display:flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" ${on?'checked':''} data-need="${id}|${k}"/> ${label}</label>${r!=null&&on?`<span>rounds <input type="number" min="1" style="width:56px" value="${r||1}" data-needr="${id}|${k}"/></span>`:''}`;
+  return `<div class="meta" style="margin:6px 0 8px;display:flex;gap:14px;align-items:center;flex-wrap:wrap"><b>Needs</b>${one('bingo','Bingo',!!src.needBingo,src.bingoRounds||1)}${one('trivia','Trivia',!!src.needTrivia,src.triviaRounds||1)}${one('karaoke','Karaoke list',!!src.needKaraoke,null)}</div>`;}
+async function evNewOpen(){
+  let o=$('evnew');if(o)o.remove();
+  const vs=[...new Set(gigs.map(g=>String(g.venue||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  o=document.createElement('div');o.id='evnew';o.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
+  o.innerHTML=`<div class="card" style="max-width:520px;width:100%;max-height:90vh;overflow:auto;padding:18px"><h3 style="margin:0 0 12px">Add a venue event</h3>
+  <div class="f"><label>Event name</label><input type="text" id="en-name"/></div>
+  <div class="f"><label>Venue</label><input type="text" id="en-ven" list="en-vl" autocomplete="off"/><datalist id="en-vl">${vs.map(v=>`<option value="${esc(v)}">`).join('')}</datalist></div>
+  <div class="f2"><div class="f"><label>Date</label><input type="date" id="en-date"/></div><div class="f"><label>Start time</label><input type="time" id="en-time"/></div></div>
+  <div class="meta" style="margin:8px 0 2px"><b>Needs</b></div>
+  <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+    <label style="display:flex;gap:5px;align-items:center"><input type="checkbox" id="en-b"/> Bingo</label><span>rounds <input type="number" min="1" id="en-br" style="width:56px" value="1"/></span>
+    <label style="display:flex;gap:5px;align-items:center"><input type="checkbox" id="en-t"/> Trivia</label><span>rounds <input type="number" min="1" id="en-tr" style="width:56px" value="1"/></span>
+    <label style="display:flex;gap:5px;align-items:center"><input type="checkbox" id="en-k"/> Karaoke list</label></div>
+  <div class="meta" style="margin:0 0 10px">This goes on the HQ schedule, so HQ, the Planner and Clio all show it.</div>
+  <div class="acts"><div class="sp"></div><button class="btn btn-g" data-act="evnewx">Cancel</button><button class="btn btn-p" data-act="evnewsave">Add event</button></div></div>`;
+  document.body.appendChild(o);
+}
+async function evNewSave(){
+  const nm=$('en-name').value.trim(),ven=$('en-ven').value.trim(),date=$('en-date').value,time=$('en-time').value;
+  if(!nm||!ven||!date){toast('Needs a name, a venue and a date');return;}
+  if(!fs||!db){toast('Not connected to Firebase');return;}
+  const b=$('en-b').checked,t=$('en-t').checked,id=String(Date.now())+'_'+Math.random().toString(36).slice(2,6);
+  const gig={date,time:time||'',endTime:'',kind:'Events',venue:ven,host:'Unassigned',status:'scheduled',notes:'',bigNight:true,fbEvent:false,bigName:nm,
+    needBingo:b,bingoRounds:b?Math.max(1,parseInt($('en-br').value)||1):0,needTrivia:t,triviaRounds:t?Math.max(1,parseInt($('en-tr').value)||1):0,needKaraoke:$('en-k').checked,
+    seriesId:null,timeLocked:false,cadence:null,cadenceAnchor:null,locationId:null};
+  try{await fs.setDoc(fs.doc(db,'gig_schedule',id),gig);}catch(e){toast('Not saved: '+(e.message||e));return;}
+  hqGigs.push({id,...gig});rebuildGigs();$('evnew').remove();render();toast('Added to the HQ schedule');
+}
+async function evNeedSave(id,patch){const p=vposts.find(x=>x.id===id);if(!p)return;const g=evNeedGig(p);
+  if(g){Object.assign(g,patch);rebuildGigs();try{await fs.setDoc(fs.doc(db,'gig_schedule',String(g.id)),patch,{merge:true});}catch(e){toast('Not saved: '+(e.message||e));}render();return;}
+  return persist({...p,...patch});}
 function evNeedChange(t){if(t.dataset.need){const[id,k]=t.dataset.need.split('|'),K=k==='bingo'?'Bingo':k==='trivia'?'Trivia':'Karaoke',pt={['need'+K]:t.checked};if(k!=='karaoke')pt[k+'Rounds']=t.checked?1:0;return evNeedSave(id,pt);}
   const[id,k]=t.dataset.needr.split('|');return evNeedSave(id,{[k+'Rounds']:Math.max(1,parseInt(t.value)||1)});}
 let evSubOpen={};
@@ -972,7 +1002,7 @@ function vEventsTab(){
     return `<div class="card" style="padding:12px 16px;margin-bottom:8px"><div data-act="evtog" data-arg="${esc(p.id)}" style="cursor:pointer;display:flex;gap:10px;align-items:center"><span style="color:var(--gold2);width:12px">${open?'▾':'▸'}</span><div style="flex:1;min-width:0"><div class="nick">${esc(daysAway(p.date))} · ${esc(dayName(p.date))}</div><b style="font-weight:600;font-size:13px">${esc(evName(p))}</b>${evVenueOf(p)?`<span class="meta" style="margin:0 0 0 8px">${esc(evVenueOf(p))}</span>`:''}</div>${evTkToggle(p)}<div class="meta" style="margin:0;white-space:nowrap">${n} of ${tot} done</div></div>`+
       (open?`<div class="prog" style="margin:10px 0 4px"><i style="width:${Math.round(n/tot*100)}%"></i></div>${evNeeds(p)}${evChecklist(p)}<div class="acts" style="margin-top:10px"><button class="btn btn-g" data-act="evopen" data-arg="${esc(p.id)}">Edit event</button></div>`:'')+`</div>`;}).join('');
   $('view').innerHTML=head('Venue Events at '+esc(evVenue||'all venues'),'Every upcoming venue event, soonest first, and everything each one needs. Click one to open it.')+
-    `<div class="bar"><select class="mini" id="evven"><option value="">All venues</option>${venues.map(v=>`<option value="${esc(v)}" ${v===evVenue?'selected':''}>${esc(v)}</option>`).join('')}</select><div class="sp"></div><button class="btn btn-g" data-act="edtasks">Edit checklists</button></div>`+body;
+    `<div class="bar"><select class="mini" id="evven"><option value="">All venues</option>${venues.map(v=>`<option value="${esc(v)}" ${v===evVenue?'selected':''}>${esc(v)}</option>`).join('')}</select><div class="sp"></div><button class="btn btn-p" data-act="evnew">+ Add venue event</button><button class="btn btn-g" data-act="edtasks">Edit checklists</button></div>`+body;
 }
 /* ── DASHBOARD: what needs you today, this week, and how stock and numbers look ── */
 const APPR={wait:['Waiting','#e8c46a'],ok:['Approved','#6fcf8f'],chg:['Changes','#e07a8a']};
@@ -1590,6 +1620,9 @@ function act(a,arg){
   else if(a==='unhide'){if(confirm('Bring back every post you removed from the calendar?'))saveLib('hide',{ids:[]}).then(()=>{render();toast('Brought back');});}
   else if(a==='delrow'){const p=posts.find(x=>x.id===arg);if(p&&confirm('Delete "'+p.title+'"? This cannot be undone.')){removePost(arg);toast('Deleted');}}
   else if(a==='task'){const[id,k]=arg.split('|'),p=vposts.find(x=>x.id===id);if(p){const tk={...(p.tasks||{})};if(tk[k])delete tk[k];else tk[k]=true;persist({...p,tasks:tk});}}
+  else if(a==='evnew'){evNewOpen();}
+  else if(a==='evnewsave'){evNewSave();}
+  else if(a==='evnewx'){const o=$('evnew');if(o)o.remove();}
   else if(a==='evtog'){evOpen[arg]=!evOpen[arg];render();}
   else if(a==='evsubtog'){const[id,k]=arg.split('|');evSubOpen[id+k]=!evSubOpen[id+k];render();}
   else if(a==='evsubadd'){const[id,k]=arg.split('|');evSubOpen[id+k]=true;evSubSave(id,k,(L,D)=>{L.push('');D.push('');});}
