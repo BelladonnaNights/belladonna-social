@@ -887,6 +887,29 @@ function statsHtml(list,t){
 
 /* ── DASHBOARD ── */
 /* ── DASHBOARD: upcoming events and everything each one needs ── */
+const DEFAULT_DISC=`I'm attaching the flyer for one of our Belladonna venue events. I post 3 extra posts in the Facebook Event's Discussion tab to build excitement before the night. Make those 3 posts for this event.
+
+STEP 1. Read the flyer. Pull out the event name, venue, date, time, theme, and everything the night offers (a costume or dress-up idea, a specialty drink, party karaoke, a contest, a prize, a game). Use only what is on the flyer or what I tell you below. Never invent prices, prizes, times or rules. If something you need isn't on the flyer, ask me before you start.
+
+Anything extra to feature: [specialty drink and what's in it, contest rules, prize, costume rules, anything not on the flyer]
+
+STEP 2. Make these 3 posts. Each one is a graphic plus a short caption.
+
+POST 1, "The full rundown". One portrait poster (4:5, 1080x1350) that lays out everything the night offers in one tidy stack, like a mini menu: the theme line, the costume or contest, the drink, the karaoke or games, then the big contest line at the bottom. Caption: one playful hook line that makes people want to click "See more", then 2 or 3 short lines of detail.
+
+POST 2, "The pieces". One image holding six small cards in a 2 by 3 grid (landscape cards, each with the event's title treatment at the top). One card per feature of the night: costume ideas, the specialty drink, the party karaoke games, the contest, the title or prize, and a funny closing card with a catchphrase from the theme. Keep each card to a headline and one or two short lines. Caption: a teasing line that explains what the theme means, for anyone wondering ("In case you were wondering what we meant by ..."). If you can, show a simple example of the costume or theme idea the same way the flyer's tagline asks for it.
+
+POST 3, "Ask the crowd". One poster (3:4) asking a single funny, slightly naughty question tied to the theme that people answer in the comments anonymously or by name, with a banner across the top naming the series (for example "Anonymous [Theme] Confessions"). Big bold question in the middle. Caption: invite people to answer in the comments and promise to read the best ones out at the event.
+
+STYLE. Match the flyer exactly: same fonts, colors, ornaments, borders, ball or icon artwork and the same black background with gold trim. Make them look like they came from the same designer on the same day. Keep every word readable and spelled correctly, with nothing cut off at the edges. Do not use my logo unless it is on the flyer. No real people's faces. Keep the tone fun, cheeky and welcoming, never mean.
+
+STEP 3. Give me a plain list at the end: each post's caption ready to copy, and a suggested order and spacing for posting them (about every 4 or 5 days in the two weeks before the event, the question post last or in the middle, never all on one day).
+
+Make the images one at a time. Show me each one, and wait for me to say go before you make the next.`;
+function discPrompt(){return (libOv.bank&&libOv.bank.discPrompt)||DEFAULT_DISC;}
+async function discPromptSave(v){await saveLib('bank',{discPrompt:(v.trim()===DEFAULT_DISC.trim()||!v.trim())?'':v});}
+let discOpen=null;
+function discPanel(){return `<div class="card" style="margin:6px 0 10px 14px;border-color:var(--border-gold)"><div class="f" style="margin-bottom:6px"><label>Prompt for the 3 event posts (editable, saves as you type). Copy it, paste it into ChatGPT, and attach the event flyer.</label><textarea id="dpm" data-dpm="1" style="min-height:260px">${esc(discPrompt())}</textarea></div><div class="acts"><div class="sp"></div><button class="btn btn-g" data-act="discprreset">Back to the standard prompt</button><button class="btn btn-gold" data-act="discprcopy">Copy prompt</button></div></div>`;}
 const EVENT_TASKS=[
   {k:'flyer45',t:'Make event flyer: 4:5 (FB / Instagram post)',d:21,g:'Make event flyer'},
   {k:'flyer169',t:'Make event flyer: 16:9 (FB Event banner)',d:21,g:'Make event flyer'},
@@ -923,8 +946,8 @@ function evChecklist(p){
     const due=addDays(p.date,-x.d),done=!!tk[x.k],late=!done&&due<t;
     const g=x.g&&x.g!==lastG?`<div class="lbl" style="margin:10px 0 2px">${esc(x.g)}</div>`:'';lastG=x.g||'';
     const label=x.g?x.t.replace(/^Make event flyer:\s*/,''):x.t;
-    const row=`<div class="row ${done?'done':''} " style="cursor:pointer;${x.g?'margin-left:14px;':''}" data-act="task" data-arg="${esc(p.id)}|${x.k}"><input type="checkbox" ${done?'checked':''} style="pointer-events:none"/><div class="rt">${esc(label)}</div><div class="has" style="display:block">${done?'Done':'Do by '+(late?'':'')+new Date(due+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'})}</div></div>`;
-    return g+evRow(p,x,row);
+    const row=`<div class="row ${done?'done':''} " style="cursor:pointer;${x.g?'margin-left:14px;':''}" data-act="task" data-arg="${esc(p.id)}|${x.k}"><input type="checkbox" ${done?'checked':''} style="pointer-events:none"/><div class="rt">${esc(label)}${x.k==='disc'?`<button type="button" class="btn btn-g" style="font-size:11px;padding:2px 12px;margin-left:10px;vertical-align:middle" data-act="discpr" data-arg="${esc(p.id)}">Prompt</button>`:''}</div><div class="has" style="display:block">${done?'Done':'Do by '+(late?'':'')+new Date(due+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'})}</div></div>`;
+    return g+evRow(p,x,row)+(x.k==='disc'&&discOpen===p.id?discPanel():'');
   }).join('');
 }
 let evPickO=null,evPickP=null;
@@ -1617,6 +1640,7 @@ $('view').addEventListener('change',e=>{
   else if(e.target.dataset.bmp)bankPromptSave(e.target.value);
   else if(e.target.dataset.ig)igSave(e.target.value);
   else if(e.target.dataset.bbp)brainPromptSave(e.target.value);
+  else if(e.target.dataset.dpm)discPromptSave(e.target.value);
   else if(e.target.dataset.bk||e.target.dataset.bi||e.target.dataset.bkalt)bankChange(e.target);
   else if(e.target.dataset.ls||e.target.dataset.lt)listChange(e.target);
 });
@@ -1644,6 +1668,9 @@ function act(a,arg){
   else if(a==='mprev'||a==='mnext'){const[y,m]=calMonth.split('-').map(Number);const d=new Date(y,m-1+(a==='mnext'?1:-1),1);calMonth=d.getFullYear()+'-'+pad(d.getMonth()+1);selDay=null;render();}
   else if(a==='mtoday'){calMonth=todayStr().slice(0,7);selDay=todayStr();render();}
   else if(a==='newday')openEdit(null,arg);
+  else if(a==='discpr'){discOpen=(discOpen===arg?null:arg);render();}
+  else if(a==='discprcopy'){const el=document.getElementById('dpm');copyTxt(el?el.value:discPrompt());}
+  else if(a==='discprreset'){if(!confirm('Replace your prompt with the standard version?'))return;saveLib('bank',{discPrompt:''}).then(render);}
   else if(a==='capreset'){if(confirm('Replace your caption prompt with the standard version?'))saveLib('settings',{capRules:''}).then(()=>{render();toast('Back to the standard version');});}
   else if(a==='hiderow'){hidePost(arg);}
   else if(a==='unhide'){if(confirm('Bring back every post you removed from the calendar?'))saveLib('hide',{ids:[]}).then(()=>{render();toast('Brought back');});}
@@ -2700,7 +2727,7 @@ function mdAct(el){
     bankCommit(arg,q);
   }
 }
-const TYPING='[data-secn],[data-bx],[data-bmp],[data-bbp],[data-ls],[data-lt],[data-lib],[data-ts],[data-bk],[data-bkalt],[data-bi],[data-stat],[data-vc],[data-iv],[data-how],[data-ig]',AUTOSAVE='[data-bx],[data-bmp],[data-bbp],[data-ls],[data-lib],[data-ts]';
+const TYPING='[data-secn],[data-bx],[data-bmp],[data-bbp],[data-dpm],[data-ls],[data-lt],[data-lib],[data-ts],[data-bk],[data-bkalt],[data-bi],[data-stat],[data-vc],[data-iv],[data-how],[data-ig]',AUTOSAVE='[data-bx],[data-bmp],[data-bbp],[data-dpm],[data-ls],[data-lib],[data-ts]';
 $('view').addEventListener('input',e=>{
   const t=e.target;if(!t.matches||!t.matches(TYPING))return;
   editing=true;
