@@ -758,7 +758,7 @@ function virtualRows(){
   const have=new Set(posts.map(p=>p.id)),from=addDays(todayStr(),-1),out=[];
   /* special events on the HQ schedule (any gig whose kind says "event") show up on the Events tab as venue events, automatically */
   gigs.forEach(g=>{
-    if(!g.date||g.date<from||g.status==='cancelled'||!(g.bigNight||/event/i.test(g.kind||'')))return;
+    if(!g.date||g.date<from||g.status==='cancelled'||!(g.bigNight||g.bigName||g.needBingo||g.needTrivia||g.needKaraoke))return;
     const id='g_'+g.id+'_ev';if(have.has(id)||((libOv.hide||{}).ids||[]).includes(id))return;
     const nm=String(g.bigName||g.title||g.name||g.theme||g.event||g.kind||'Event').trim(),v=g.venue||'';
     out.push({id,date:g.date,time:t24(g.time)||'',type:'big',title:'Venue Event: '+nm+(v?' at '+v:''),platform:'',caption:'',imageUrl:'',notes:'From the HQ schedule'+((g.host&&g.host!=='Unassigned')?'. Host: '+g.host:''),created:false,posted:false,auto:true,hqSched:true});
@@ -851,7 +851,7 @@ function rowHtml(p,sl){
   const checks=mile?'<div class="ck" style="visibility:hidden"></div>':
     `<div class="ck"><input type="checkbox" data-k="created" ${p.created?'checked':''}/>Made</div><div class="ck"><input type="checkbox" data-k="scheduled" ${p.scheduled?'checked':''}/>Sched</div><div class="ck"><input type="checkbox" data-k="posted" ${p.posted?'checked':''}/>Posted</div>`;
   const has=(p.caption?'✎ ':(emFor(p.id)?'E ':''))+((p.imageUrl||p.stk)?'🖼':'');
-  return `<div class="row ${mile?'milestone':''} ${p.posted?'done':''} ${p.scheduled&&!p.posted?'sched':''} ${overdue(p,todayStr())?'od':''}" data-id="${esc(p.id)}">${checks}<div class="time">${fmtTime(p.time)||'—'}</div><span class="badge${hi}">${T.l}</span><div class="rt">${p.gen?'<span class="has" style="display:inline" title="Created from your cadence rules">✦ </span>':''}${sl?`<span class="nick" style="margin-right:6px">${sl}</span>`:''}${esc(p.title)}${p.notes?`<small>${esc(p.notes)}</small>`:''}</div><div class="has">${has}</div><button class="btn btn-d" style="padding:3px 9px" data-act="${p.auto?'hiderow':'delrow'}" data-arg="${esc(p.id)}" title="${p.auto?'Remove this one post':'Delete this post'}">✕</button></div>`;
+  return `<div class="row ${mile?'milestone':''} ${p.posted?'done':''} ${p.scheduled&&!p.posted?'sched':''} ${overdue(p,todayStr())?'od':''}" data-id="${esc(p.id)}">${checks}<div class="time">${fmtTime(p.type==='big'?(evTime(p)||p.time):p.time)||'—'}</div><span class="badge${hi}">${T.l}</span><div class="rt">${p.gen?'<span class="has" style="display:inline" title="Created from your cadence rules">✦ </span>':''}${sl?`<span class="nick" style="margin-right:6px">${sl}</span>`:''}${esc(p.title)}${p.notes?`<small>${esc(p.notes)}</small>`:''}</div><div class="has">${has}</div><button class="btn btn-d" style="padding:3px 9px" data-act="${p.auto?'hiderow':'delrow'}" data-arg="${esc(p.id)}" title="${p.auto?'Remove this one post':'Delete this post'}">✕</button></div>`;
 }
 function grpMembers(p){return posts.filter(x=>x.grp&&x.grp===p.grp&&x.date===p.date).sort((a,b)=>((a.slide||99)-(b.slide||99))||sortFn(a,b));}
 function groupHtml(ms){
@@ -944,10 +944,11 @@ function gigPicksTxt(s){const f=(k,a)=>(a||[]).filter(x=>x&&x.id).map(x=>evPickN
 function evPickSel(kind,i,cur,id){const items=(evPickO||{})[kind]||[],has=cur&&cur.id&&items.some(x=>x.id===cur.id);
   return `<select data-pick="${id}|${kind}|${i}" style="flex:1;min-width:140px"><option value="">Not picked yet</option>${cur&&cur.id&&!has?`<option value="${esc(cur.id)}" selected>${esc(cur.name||cur.id)}</option>`:''}${items.map(x=>`<option value="${esc(x.id)}" ${cur&&cur.id===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`;}
 function evNeedGig(p){const g=evGigOf(p);return g&&hqGigs.find(x=>String(x.id)===String(g.id))||null;}
+const evTime=p=>{const g=evNeedGig(p)||evGigOf(p);return t24((g&&g.time)||p.evTime||'')||'';};
 function evNeeds(p){evLoadPicks();const src=evNeedGig(p)||p,id=esc(p.id);
   const head=(k,label,on,r)=>`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px"><label style="display:flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" ${on?'checked':''} data-need="${id}|${k}"/> ${label}</label>${r!=null&&on?`<span>rounds <input type="number" min="1" style="width:56px" value="${r||1}" data-needr="${id}|${k}"/></span>`:''}</div>`;
   const row=(kind,label,i,cur)=>`<div style="display:flex;gap:6px;align-items:center;margin:3px 0 0 22px"><span style="width:88px;flex:none">${label}</span>${evPickSel(kind,i,cur,id)}</div>`;
-  const nb=Math.max(1,src.bingoRounds||1),nt=Math.max(1,src.triviaRounds||1);let h=`<div class="meta" style="margin:6px 0 8px"><b>Needs</b>`;
+  const nb=Math.max(1,src.bingoRounds||1),nt=Math.max(1,src.triviaRounds||1);let h=`<div class="meta" style="margin:6px 0 8px"><div style="display:flex;gap:10px;align-items:center;margin-bottom:6px"><b>Event time</b><input type="time" value="${esc(evTime(p))}" data-evtime="${id}"/></div><b>Needs</b>`;
   h+=head('bingo','Bingo',!!src.needBingo,src.bingoRounds||1);if(src.needBingo)for(let i=0;i<nb;i++)h+=row('bingo','Bingo round '+(i+1),i,(src.bingoPicks||[])[i]||null);
   h+=head('trivia','Trivia',!!src.needTrivia,src.triviaRounds||1);if(src.needTrivia)for(let i=0;i<nt;i++)h+=row('trivia','Trivia round '+(i+1),i,(src.triviaPicks||[])[i]||null);
   h+=head('karaoke','Karaoke list',!!src.needKaraoke,null);if(src.needKaraoke)h+=row('karaoke','Karaoke list',0,src.karaokePick||null);
@@ -956,10 +957,39 @@ function evNeedPickChange(t){const[id,kind,iS]=t.dataset.pick.split('|'),i=+iS,p
   const it=((evPickO||{})[kind]||[]).find(x=>x.id===t.value),pk=t.value?{id:t.value,name:it?it.name:''}:null;
   if(kind==='karaoke')return evNeedSave(id,{karaokePick:pk});
   const key=kind==='bingo'?'bingoPicks':'triviaPicks',n=Math.max(1,(kind==='bingo'?src.bingoRounds:src.triviaRounds)||1),arr=Array.from({length:n},(_,k)=>(src[key]||[])[k]||null);arr[i]=pk;return evNeedSave(id,{[key]:arr});}
+async function evNewOpen(){
+  let o=$('evnew');if(o)o.remove();
+  const vs=[...new Set(gigs.map(g=>String(g.venue||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  o=document.createElement('div');o.id='evnew';o.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
+  o.innerHTML=`<div class="card" style="max-width:520px;width:100%;max-height:90vh;overflow:auto;padding:18px"><h3 style="margin:0 0 12px">Add a venue event</h3>
+  <div class="f"><label>Event name</label><input type="text" id="en-name"/></div>
+  <div class="f"><label>Venue</label><input type="text" id="en-ven" list="en-vl" autocomplete="off"/><datalist id="en-vl">${vs.map(v=>`<option value="${esc(v)}">`).join('')}</datalist></div>
+  <div class="f2"><div class="f"><label>Date</label><input type="date" id="en-date"/></div><div class="f"><label>Start time</label><input type="time" id="en-time"/></div></div>
+  <div class="meta" style="margin:8px 0 2px"><b>Needs</b></div>
+  <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+    <label style="display:flex;gap:5px;align-items:center"><input type="checkbox" id="en-b"/> Bingo</label><span>rounds <input type="number" min="1" id="en-br" style="width:56px" value="1"/></span>
+    <label style="display:flex;gap:5px;align-items:center"><input type="checkbox" id="en-t"/> Trivia</label><span>rounds <input type="number" min="1" id="en-tr" style="width:56px" value="1"/></span>
+    <label style="display:flex;gap:5px;align-items:center"><input type="checkbox" id="en-k"/> Karaoke list</label></div>
+  <div class="meta" style="margin:0 0 10px">This goes on the HQ schedule, so HQ, the Planner and Clio all show it.</div>
+  <div class="acts"><div class="sp"></div><button class="btn btn-g" data-act="evnewx">Cancel</button><button class="btn btn-p" data-act="evnewsave">Add event</button></div></div>`;
+  document.body.appendChild(o);
+}
+async function evNewSave(){
+  const nm=$('en-name').value.trim(),ven=$('en-ven').value.trim(),date=$('en-date').value,time=$('en-time').value;
+  if(!nm||!ven||!date){toast('Needs a name, a venue and a date');return;}
+  if(!fs||!db){toast('Not connected to Firebase');return;}
+  const b=$('en-b').checked,t=$('en-t').checked,id=String(Date.now())+'_'+Math.random().toString(36).slice(2,6);
+  const gig={date,time:time||'',endTime:'',kind:'Events',venue:ven,host:'Unassigned',status:'scheduled',notes:'',bigNight:true,fbEvent:false,bigName:nm,
+    needBingo:b,bingoRounds:b?Math.max(1,parseInt($('en-br').value)||1):0,needTrivia:t,triviaRounds:t?Math.max(1,parseInt($('en-tr').value)||1):0,needKaraoke:$('en-k').checked,
+    seriesId:null,timeLocked:false,cadence:null,cadenceAnchor:null,locationId:null};
+  try{await fs.setDoc(fs.doc(db,'gig_schedule',id),gig);}catch(e){toast('Not saved: '+(e.message||e));return;}
+  hqGigs.push({id,...gig});rebuildGigs();$('evnew').remove();render();toast('Added to the HQ schedule');
+}
 async function evNeedSave(id,patch){const p=vposts.find(x=>x.id===id);if(!p)return;const g=evNeedGig(p);
   if(g){Object.assign(g,patch);rebuildGigs();try{await fs.setDoc(fs.doc(db,'gig_schedule',String(g.id)),patch,{merge:true});}catch(e){toast('Not saved: '+(e.message||e));}render();return;}
   return persist({...p,...patch});}
-function evNeedChange(t){if(t.dataset.need){const[id,k]=t.dataset.need.split('|'),K=k==='bingo'?'Bingo':k==='trivia'?'Trivia':'Karaoke',pt={['need'+K]:t.checked};if(k!=='karaoke')pt[k+'Rounds']=t.checked?1:0;return evNeedSave(id,pt);}
+function evNeedChange(t){if(t.dataset.evtime){const id=t.dataset.evtime,p=vposts.find(x=>x.id===id);return evNeedSave(id,p&&evNeedGig(p)?{time:t.value||''}:{evTime:t.value||''});}
+  if(t.dataset.need){const[id,k]=t.dataset.need.split('|'),K=k==='bingo'?'Bingo':k==='trivia'?'Trivia':'Karaoke',pt={['need'+K]:t.checked};if(k!=='karaoke')pt[k+'Rounds']=t.checked?1:0;return evNeedSave(id,pt);}
   const[id,k]=t.dataset.needr.split('|');return evNeedSave(id,{[k+'Rounds']:Math.max(1,parseInt(t.value)||1)});}
 let evSubOpen={};
 const EV_SUBS={disc:{label:'Post titles',n:3,from:14,to:2},groups:{label:'Group titles',n:3,from:10,to:2}};
@@ -996,7 +1026,7 @@ function vEventsTab(){
   let body;
   if(!evs.length)body='<div class="card"><div class="empty">No upcoming venue events. Events on the HQ schedule and campaigns appear here by themselves.</div></div>';
   else body=evs.map(p=>{const[n,tot]=evProgress(p),open=!!evOpen[p.id];
-    return `<div class="card" style="padding:12px 16px;margin-bottom:8px"><div data-act="evtog" data-arg="${esc(p.id)}" style="cursor:pointer;display:flex;gap:10px;align-items:center"><span style="color:var(--gold2);width:12px">${open?'▾':'▸'}</span><div style="flex:1;min-width:0"><div class="nick">${esc(daysAway(p.date))} · ${esc(dayName(p.date))}</div><b style="font-weight:600;font-size:13px">${esc(evName(p))}</b>${evVenueOf(p)?`<span class="meta" style="margin:0 0 0 8px">${esc(evVenueOf(p))}</span>`:''}</div>${evTkToggle(p)}<div class="meta" style="margin:0;white-space:nowrap">${n} of ${tot} done</div></div>`+
+    return `<div class="card" style="padding:12px 16px;margin-bottom:8px"><div data-act="evtog" data-arg="${esc(p.id)}" style="cursor:pointer;display:flex;gap:10px;align-items:center"><span style="color:var(--gold2);width:12px">${open?'▾':'▸'}</span><div style="flex:1;min-width:0"><div class="nick">${esc(daysAway(p.date))} · ${esc(dayName(p.date))}${evTime(p)?' · '+esc(fmtTime(evTime(p))):''}</div><b style="font-weight:600;font-size:13px">${esc(evName(p))}</b>${evVenueOf(p)?`<span class="meta" style="margin:0 0 0 8px">${esc(evVenueOf(p))}</span>`:''}</div>${evTkToggle(p)}<div class="meta" style="margin:0;white-space:nowrap">${n} of ${tot} done</div></div>`+
       (open?`<div class="prog" style="margin:10px 0 4px"><i style="width:${Math.round(n/tot*100)}%"></i></div>${evNeeds(p)}${evChecklist(p)}<div class="acts" style="margin-top:10px"><button class="btn btn-g" data-act="evopen" data-arg="${esc(p.id)}">Edit event</button></div>`:'')+`</div>`;}).join('');
   $('view').innerHTML=head('Venue Events at '+esc(evVenue||'all venues'),'Every upcoming venue event, soonest first, and everything each one needs. Click one to open it.')+
     `<div class="bar"><select class="mini" id="evven"><option value="">All venues</option>${venues.map(v=>`<option value="${esc(v)}" ${v===evVenue?'selected':''}>${esc(v)}</option>`).join('')}</select><div class="sp"></div><button class="btn btn-p" data-act="evnew">+ Add venue event</button><button class="btn btn-g" data-act="edtasks">Edit checklists</button></div>`+body;
@@ -1569,6 +1599,7 @@ $('view').addEventListener('change',e=>{
   else if(e.target.dataset.ts){const S={...getTagSets()},id=e.target.dataset.ts;if(S[id]){S[id]={...S[id],[e.target.dataset.f]:e.target.value.trim()};saveTagSets(S);}}
   else if(e.target.id==='evven'){evVenue=e.target.value;render();}
   else if(e.target.dataset.pick){evNeedPickChange(e.target);}
+  else if(e.target.dataset.evtime){evNeedChange(e.target);}
   else if(e.target.dataset.need){const[id,k]=e.target.dataset.need.split('|'),K=k==='bingo'?'Bingo':k==='trivia'?'Trivia':'Karaoke',pt={['need'+K]:e.target.checked};if(k!=='karaoke')pt[k+'Rounds']=e.target.checked?1:0;evNeedSave(id,pt);}
   else if(e.target.dataset.needr){const[id,k]=e.target.dataset.needr.split('|');evNeedSave(id,{[k+'Rounds']:Math.max(1,parseInt(e.target.value)||1)});}
   else if(e.target.dataset.subchk){const[id,k,i]=e.target.dataset.subchk.split('|');evSubSave(id,k,(L,D)=>{D[+i]=e.target.checked?todayStr():'';});}
@@ -1746,7 +1777,7 @@ function openEdit(id,presetDate){
   $('mt').textContent=id?'Edit post':'Add post';
   fillForm(p);emberBox(id);
   {const big=p.type==='big';$('f-all').open=!big;$('f-needs').innerHTML=big?evNeeds(p):'';
-   $('f-needs').onchange=async e=>{const t=e.target;if(t.dataset.pick){await evNeedPickChange(t);const q=vposts.find(x=>x.id===p.id)||p;$('f-needs').innerHTML=evNeeds(q);return;}if(t.dataset.need||t.dataset.needr){await evNeedChange(t);const q=vposts.find(x=>x.id===p.id)||p;$('f-needs').innerHTML=evNeeds(q);}};}
+   $('f-needs').onchange=async e=>{const t=e.target;if(t.dataset.pick){await evNeedPickChange(t);const q=vposts.find(x=>x.id===p.id)||p;$('f-needs').innerHTML=evNeeds(q);return;}if(t.dataset.need||t.dataset.needr||t.dataset.evtime){await evNeedChange(t);const q=vposts.find(x=>x.id===p.id)||p;$('f-needs').innerHTML=evNeeds(q);}};}
   $('f-del').style.display=id?'':'none';
   $('f-enc').style.display=id?'':'none';
   $('f-flowb').style.display=id?'':'none';
